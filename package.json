@@ -1,0 +1,21 @@
+{
+  "name": "meo-no-royal-casino",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --port=3000 --host=0.0.0.0",
+    "clean": "rm -rf dist",
+    "lint": "node --check sound.js && node --check cards.js && node --check vfx.js && node --check ai.js && node --check game.js && tsc --noEmit"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  }
+}

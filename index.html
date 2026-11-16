@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mèo Nổ Casino AI - Khoa & Chuyên</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/mqtt@5.3.4/dist/mqtt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body id="main-body" class="casino-arena text-white w-screen h-screen flex flex-col justify-between">
+
+    <!-- SÂN KHẤU GIAO TRANH & ĐỒ HỌA VECTOR SVG -->
+    <div id="fx-stage" class="fixed inset-0 pointer-events-none z-[85] flex items-center justify-center overflow-hidden"></div>
+
+    <!-- MÀN HÌNH NHẮC XOAY NGANG ĐIỆN THOẠI -->
+    <div id="rotate-warning" class="fixed inset-0 bg-stone-950/95 z-[100] hidden flex-col items-center justify-center p-6 text-center">
+        <div class="text-6xl mb-4 animate-bounce">📱🔄</div>
+        <h2 class="text-2xl font-black text-yellow-400 uppercase mb-2">Xoay Ngang Điện Thoại Nhé!</h2>
+        <p class="text-sm text-gray-300 max-w-xs">Game được thiết kế chuẩn bàn bài Casino màn hình ngang để nhìn hình ảnh thẻ bài to, rõ và đẹp nhất!</p>
+        <button onclick="document.getElementById('rotate-warning').style.setProperty('display','none','important')" class="mt-6 bg-stone-800 border border-stone-600 px-5 py-2 rounded-full text-xs text-gray-400">
+            Cứ chơi màn hình dọc
+        </button>
+    </div>
+
+    <!-- MÀN HÌNH SẢNH CHỜ MỞ RỘNG (1–6 NGƯỜI) & PHÒNG THÍ NGHIỆM -->
+    <div id="lobby-screen" class="fixed inset-0 bg-gradient-to-br from-red-950 via-stone-900 to-black z-50 flex items-center justify-center p-2.5 md:p-4 overflow-y-auto">
+        <div class="bg-stone-900/95 border-2 border-yellow-500/40 p-4 md:p-5 rounded-3xl max-w-5xl w-full shadow-[0_0_80px_rgba(0,0,0,0.9)] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start my-auto">
+            
+            <!-- CỘT TRÁI: HỒ SƠ, CHẾ ĐỘ CHƠI, LUẬT MỞ RỘNG & IQ BOT -->
+            <div class="lg:col-span-5 flex flex-col gap-2.5 border-b lg:border-b-0 lg:border-r border-stone-800 pb-4 lg:pb-0 lg:pr-4 text-left">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-red-500 to-rose-700 border-2 border-yellow-400 flex items-center justify-center text-2xl shadow-lg animate-bounce shrink-0">💣</div>
+                    <div>
+                        <h1 class="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 tracking-wide leading-none">MÈO NỔ ROYAL CASINO</h1>
+                        <p class="text-red-300 text-[11px] mt-0.5">Sảnh 1–6 Người • Siêu AI 400 IQ • Sandbox God-Mode</p>
+                    </div>
+                </div>
+
+                <!-- HỒ SƠ NGƯỜI CHƠI + 2 NÚT CHỌN NHANH -->
+                <div class="bg-black/55 p-2.5 rounded-2xl border border-stone-800 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-amber-400">🪪 Danh tính của bạn:</span>
+                        <div class="flex gap-1.5">
+                            <button type="button" onclick="quickPickIdentity('Khoa', '👦')" class="px-2 py-0.5 rounded-lg bg-blue-600/80 hover:bg-blue-500 text-white text-[10px] font-bold border border-blue-300/40 active:scale-95 transition">
+                                👦 Tôi là Khoa
+                            </button>
+                            <button type="button" onclick="quickPickIdentity('Chuyên', '👧')" class="px-2 py-0.5 rounded-lg bg-pink-600/80 hover:bg-pink-500 text-white text-[10px] font-bold border border-pink-300/40 active:scale-95 transition">
+                                👧 Tôi là Chuyên
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="my-avatar-preview" class="w-9 h-9 rounded-xl bg-stone-800 border border-yellow-400/60 flex items-center justify-center text-xl shrink-0">👦</div>
+                        <input id="player-name-input" type="text" maxlength="16" value="Khoa" oninput="onProfileInputChange()" class="flex-1 bg-stone-900 border border-stone-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-amber-400" placeholder="Nhập tên của bạn...">
+                    </div>
+                    <div id="avatar-picker" class="flex flex-wrap gap-1"></div>
+                </div>
+
+                <!-- CHỌN CHẾ ĐỘ CHƠI -->
+                <div class="bg-black/55 p-2.5 rounded-2xl border border-stone-800 flex flex-col gap-1.5">
+                    <div class="text-[11px] font-bold text-yellow-300">🎯 Chế độ bàn đấu:</div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" id="mode-btn-normal" onclick="selectLobbyMode('normal')" class="py-1.5 px-2 rounded-xl text-[11px] font-black bg-amber-500 text-black border border-white shadow transition">
+                            🎮 Chơi Thường
+                        </button>
+                        <button type="button" id="mode-btn-coop" onclick="selectLobbyMode('coop')" class="py-1.5 px-2 rounded-xl text-[11px] font-bold bg-stone-800 text-gray-300 border border-stone-700 hover:border-cyan-400/50 transition">
+                            ⚔️ Co-op Boss
+                        </button>
+                        <button type="button" id="mode-btn-sandbox" onclick="selectLobbyMode('sandbox')" class="py-1.5 px-2 rounded-xl text-[11px] font-bold bg-stone-800 text-gray-300 border border-stone-700 hover:border-emerald-400/50 transition">
+                            🛠️ Phòng Test
+                        </button>
+                    </div>
+                    <div id="mode-desc-banner" class="text-[10px] text-amber-200/90 leading-snug">
+                        Chơi Thường (1–6 người): Sống sót cuối cùng thắng. Nếu chỉ có 1 mình & 0 Bot sẽ vào Solo Practice!
+                    </div>
+                    <div id="coop-boss-selector" class="hidden pt-1 border-t border-stone-800 flex flex-col gap-1">
+                        <div class="text-[10px] font-black text-rose-300 uppercase">👹 Chọn Trùm Huyền Thoại Co-op:</div>
+                        <select id="coop-boss-type-select" onchange="onLobbyBossTypeChange(this.value)" class="w-full bg-stone-900 border border-rose-500/60 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-amber-200 focus:outline-none focus:border-yellow-400">
+                            <option value="1">🦁 Boss 1: Mèo Béo Tham Ăn (250 HP • Nuốt bài)</option>
+                            <option value="2">🧙 Boss 2: Mèo Pháp Sư Cổ Ngữ (350 HP • Miễn Nope #1 & Tráo bài)</option>
+                            <option value="3">🌋 Boss 3: Mèo Hắc Ám Dung Nham (450 HP • Bom Hạt Nhân 2 Defuse)</option>
+                            <option value="4">🤖 Boss 4: Mèo Máy Titan (600 HP • 3 Giáp Sắt & Tự Hủy)</option>
+                        </select>
+                        <div id="coop-boss-lobby-desc" class="text-[9.5px] text-rose-200/90 italic leading-snug">
+                            Cuối vòng nuốt 1 lá của người nhiều bài nhất. Cuồng nộ (&lt;50% HP): Nuốt bài cả 2 người &amp; hồi máu!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- THANH ĐIỀU CHỈNH ĐỘ THÔNG MINH & XẢO QUYỆT CỦA BOT -->
+                <div class="bg-black/55 p-2.5 rounded-2xl border border-amber-500/30 flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-yellow-300">🧠 Độ thông minh Bot:</span>
+                        <span id="bot-iq-badge" class="bg-gradient-to-r from-red-600 to-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full border border-yellow-200 shadow">
+                            🔥 400 IQ • Quỷ Quyệt Tối Thượng
+                        </span>
+                    </div>
+                    <input id="bot-iq-slider" type="range" min="100" max="400" step="100" value="400" oninput="onLobbyBotIQChange(this.value)" class="w-full accent-amber-400 cursor-pointer h-2 bg-stone-800 rounded-lg">
+                    <div class="flex justify-between text-[9px] text-gray-400 font-bold px-0.5">
+                        <span>100 IQ</span>
+                        <span>200 IQ</span>
+                        <span>300 IQ</span>
+                        <span class="text-amber-300">400 IQ</span>
+                    </div>
+                    <div id="bot-iq-desc" class="text-[10px] text-amber-200/90 italic">
+                        Đếm từng lá bài, đọc hành vi khi bạn soi bài rồi bỏ lượt, gài bom đúng số lượt rút và giữ Nope chặn đường sống!
+                    </div>
+                </div>
+
+                <!-- BẢN MỞ RỘNG -->
+                <div class="bg-black/55 p-2.5 rounded-2xl border border-stone-800 grid grid-cols-2 gap-1.5 text-[11px]">
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" id="exp-imploding" checked onchange="onLobbyConfigChange()" class="w-3.5 h-3.5 accent-amber-500 rounded">
+                        <span>🌪️ <b>Imploding</b> (Mèo Xám)</span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" id="exp-streaking" checked onchange="onLobbyConfigChange()" class="w-3.5 h-3.5 accent-pink-500 rounded">
+                        <span>🏃 <b>Streaking</b> (Giấu Bom)</span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" id="exp-barking" checked onchange="onLobbyConfigChange()" class="w-3.5 h-3.5 accent-emerald-500 rounded">
+                        <span>🐶 <b>Barking</b> (Mèo Sủa)</span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" id="exp-bonus" checked onchange="onLobbyConfigChange()" class="w-3.5 h-3.5 accent-purple-500 rounded">
+                        <span>✨ <b>Thẻ Đặc Biệt</b> (Godcat)</span>
+                    </label>
+                </div>
+
+                <div class="bg-black/55 px-2.5 py-1.5 rounded-2xl border border-stone-800 flex items-center gap-2">
+                    <span class="text-[11px] font-bold text-cyan-400 shrink-0">🔑 AI Key:</span>
+                    <input id="ai-key-input" type="text" value="AQ.Ab8RN6LQYBN7x_KyZ8Ujov2vPI-ZS_ueNG6dyNL1N8FKEKGFog" class="w-full bg-stone-900 border border-stone-700 rounded-lg px-2 py-1 text-[10.5px] text-gray-300 focus:outline-none focus:border-cyan-500" placeholder="Nhập Gemini API Key...">
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI: BẢNG 6 GHẾ NGỒI & KẾT NỐI PHÒNG -->
+            <div class="lg:col-span-7 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                        <h2 class="text-sm font-black text-yellow-300 uppercase tracking-wide">🪑 Sơ Đồ 6 Ghế Ngồi Trên Bàn</h2>
+                        <div id="lobby-seats-summary" class="text-[11px] text-gray-300">Đang sẵn sàng — Host có thể khóa ghế hoặc gán Bot tùy ý</div>
+                    </div>
+                    <div id="lobby-role-tag" class="text-[10px] font-black px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50">
+                        👑 Bạn là Chủ Phòng (Host)
+                    </div>
+                </div>
+
+                <!-- LƯỚI 6 GHẾ -->
+                <div id="lobby-slots-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+
+                <!-- THÔNG BÁO CHỐNG SPAM / LỖI KẾT NỐI -->
+                <div id="lobby-rate-limit-msg" class="hidden text-center text-xs font-bold text-amber-300 bg-amber-950/70 border border-amber-500/50 rounded-xl px-3 py-1.5"></div>
+
+                <!-- KHU VỰC TẠO / VÀO PHÒNG MQTT -->
+                <div id="lobby-network-controls" class="bg-black/55 p-3 rounded-2xl border border-stone-800 flex flex-col gap-2.5">
+                    <div id="pre-connect-actions" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <button type="button" onclick="createRoom()" id="btn-host" class="sm:col-span-6 bg-gradient-to-r from-red-600 via-orange-600 to-amber-600 hover:brightness-110 border-2 border-yellow-300/60 py-2.5 px-3 rounded-2xl font-black text-xs md:text-sm shadow-[0_0_20px_rgba(234,88,12,0.45)] active:scale-95 transition">
+                            🏠 Tạo Phòng Online (Lấy Mã 4 Số)
+                        </button>
+                        <div class="sm:col-span-6 flex gap-1.5">
+                            <input id="join-code-input" type="number" placeholder="Mã 4 số..." class="w-1/2 bg-stone-950 border-2 border-stone-700 rounded-2xl px-2.5 py-2 text-center text-base font-bold text-yellow-400 focus:outline-none focus:border-pink-500">
+                            <button type="button" onclick="joinRoom()" id="btn-join" class="w-1/2 bg-gradient-to-r from-pink-500 to-rose-600 hover:brightness-110 border-2 border-white/40 py-2 px-2 rounded-2xl font-black text-xs md:text-sm shadow-[0_0_20px_rgba(244,63,94,0.35)] active:scale-95 transition">
+                                🚪 Vào Phòng
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="room-code-display" class="hidden p-2.5 bg-stone-950/90 rounded-2xl border-2 border-yellow-400/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+                        <div>
+                            <div class="text-[10px] text-gray-300 uppercase font-bold">Mã phòng mời bạn bè (tối đa 6 người):</div>
+                            <div id="host-status-text" class="text-[11px] text-emerald-400 font-bold">✅ Phòng đã sẵn sàng!</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div id="room-code-text" class="text-2xl font-black text-yellow-400 tracking-widest bg-black/80 px-3 py-1 rounded-xl border border-yellow-500/40">----</div>
+                            <button type="button" onclick="leaveLobby()" id="btn-leave-lobby" class="bg-stone-800 hover:bg-stone-700 border border-stone-600 px-3 py-2 rounded-xl text-xs font-bold text-gray-200 active:scale-95">
+                                🚪 Rời sảnh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NÚT BẮT ĐẦU TRẬN ĐẤU (CHỈ HOST HOẶC SANDBOX BẤM ĐƯỢC) -->
+                <div class="flex flex-col gap-1.5">
+                    <button type="button" onclick="startLobbyMatch()" id="btn-start-match" class="w-full bg-gradient-to-r from-emerald-500 via-green-600 to-teal-600 hover:brightness-110 border-2 border-white py-3.5 rounded-2xl font-black text-base text-white shadow-[0_0_28px_rgba(16,185,129,0.5)] active:scale-95 transition">
+                        🚀 BẮT ĐẦU TRẬN ĐẤU!
+                    </button>
+                    <div id="client-wait-banner" class="hidden w-full bg-stone-950/90 border border-cyan-500/40 py-3 px-4 rounded-2xl text-center text-xs font-bold text-cyan-300 animate-pulse">
+                        ⏳ Đã ngồi vào ghế! Đang chờ Chủ phòng bấm "Bắt Đầu"...
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MODAL KẾT THÚC VÁN ĐẤU -->
+    <div id="gameover-modal" class="fixed inset-0 bg-black/90 z-50 hidden items-center justify-center p-4 text-center">
+        <div class="bg-gradient-to-b from-stone-800 to-stone-950 border-4 border-yellow-400 p-6 rounded-3xl max-w-md w-full shadow-2xl flex flex-col items-center">
+            <div class="text-6xl mb-1 animate-bounce" id="winner-avatar">🏆</div>
+            <h2 class="text-2xl font-black text-yellow-400 uppercase">NHÀ VÔ ĐỊCH!</h2>
+            <p class="text-base text-white font-bold my-1" id="winner-name">...</p>
+            <p class="text-xs text-gray-400 mb-5">Những người khác đều đã banh xác vì Mèo Nổ!</p>
+            <div class="flex gap-3 w-full">
+                <button onclick="requestRestart()" class="flex-1 bg-gradient-to-r from-emerald-500 to-green-600 border-2 border-white py-3 rounded-2xl font-black text-sm text-white shadow-lg active:scale-95">
+                    🔄 Chơi Ván Mới
+                </button>
+                <button onclick="leaveRoom()" class="bg-stone-700 hover:bg-stone-600 px-4 py-3 rounded-2xl font-bold text-xs text-gray-200 active:scale-95">
+                    🚪 Thoát
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SHOWDOWN ĐÁNH CHẶN NOPE -->
+    <div id="nope-modal" class="fixed inset-0 bg-black/85 z-50 hidden items-center justify-center p-4">
+        <div class="relative max-w-2xl w-full flex flex-col md:flex-row items-center justify-center gap-8 p-6 rounded-3xl bg-stone-950 border-2 border-yellow-500/40 shadow-[0_0_80px_rgba(0,0,0,0.95)] overflow-hidden">
+            <div class="sunburst-rays absolute -inset-40 opacity-40 pointer-events-none"></div>
+            <div class="relative z-10 flex flex-col items-center shrink-0 py-2">
+                <div id="nope-card-preview" class="showdown-card-anim"></div>
+            </div>
+            <div class="relative z-10 flex-1 flex flex-col justify-between text-center md:text-left w-full">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 bg-yellow-500/20 border border-yellow-400/50 text-yellow-300 text-xs font-black uppercase px-3 py-1 rounded-full mb-2">
+                        <span>⚡ Đang Tung Tuyệt Chiêu!</span>
+                    </div>
+                    <h3 id="nope-desc" class="text-lg md:text-xl font-black text-white leading-snug mb-2"></h3>
+                    <p id="nope-card-quote" class="text-xs text-amber-100/90 italic mb-3 bg-black/60 px-3.5 py-2 rounded-xl border border-white/10"></p>
+                </div>
+                <div id="nope-status" class="text-xs font-black mb-3 py-2 px-3 rounded-xl text-center"></div>
+                <div class="w-full bg-stone-800 h-3 rounded-full overflow-hidden mb-4 border border-stone-600 p-0.5">
+                    <div id="nope-progress-bar" class="bg-gradient-to-r from-emerald-400 via-yellow-400 to-red-500 h-full rounded-full transition-all duration-300" style="width: 100%"></div>
+                </div>
+                <div class="flex gap-3">
+                    <button id="my-nope-btn" onclick="clickNope()" class="flex-1 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 border-2 border-white py-3 px-4 rounded-2xl font-black text-sm text-white shadow-[0_0_25px_rgba(220,38,38,0.8)] hidden active:scale-95 transition">
+                        🛑 ĐÁNH LÁ "NOPE" CHẶN!
+                    </button>
+                    <button onclick="skipNopeWait()" class="bg-stone-800/90 hover:bg-stone-700 border border-stone-500 py-3 px-5 rounded-2xl font-bold text-xs text-gray-200 active:scale-95 transition">
+                        ⏩ Bỏ qua chờ (<span id="nope-timer">5</span>s)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHỌN MỤC TIÊU -->
+    <div id="target-modal" class="fixed inset-0 bg-black/85 z-50 hidden items-center justify-center p-3 text-center">
+        <div class="bg-stone-900 border-2 border-amber-400 p-5 rounded-3xl max-w-md w-full shadow-2xl">
+            <h3 class="text-base font-black text-amber-400 mb-3" id="target-title">🎯 Chọn mục tiêu</h3>
+            <div id="target-buttons" class="grid grid-cols-2 gap-2.5"></div>
+            <button onclick="document.getElementById('target-modal').classList.replace('flex','hidden')" class="mt-4 text-xs text-gray-400 hover:text-white underline">Hủy bỏ</button>
+        </div>
+    </div>
+
+    <!-- MODAL SỬA TƯƠNG LAI -->
+    <div id="alter-modal" class="fixed inset-0 bg-black/90 z-50 hidden items-center justify-center p-3 text-center">
+        <div class="bg-stone-900 border-2 border-purple-400 p-5 rounded-3xl max-w-2xl w-full shadow-2xl">
+            <h3 class="text-base font-black text-purple-300" id="alter-title">🔮 SỬA TƯƠNG LAI</h3>
+            <p class="text-xs text-gray-300 mb-3">Bấm chọn từng lá bài (Lá chọn CUỐI CÙNG sẽ nằm TRÊN CÙNG của bộ bài):</p>
+            <div id="alter-cards-area" class="flex gap-3 overflow-x-auto py-4 justify-center mb-2"></div>
+            <div class="flex justify-between items-center mt-2 gap-2 flex-wrap">
+                <span class="text-xs text-yellow-400 font-bold" id="alter-picked-info">Đã xếp: 0 lá</span>
+                <button id="alter-confirm-btn" onclick="confirmAlterFuture()" class="bg-purple-600 hover:bg-purple-500 px-6 py-2.5 rounded-xl font-black text-xs hidden border border-white shadow-lg">✅ Xác Nhận Thứ Tự</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHỌN VỊ TRÍ NHÉT MÈO NỔ / CHÔN BÀI -->
+    <div id="bomb-modal" class="fixed inset-0 bg-black/90 z-50 hidden items-center justify-center p-3 text-center">
+        <div class="bg-stone-900 border-2 border-emerald-400 p-5 rounded-3xl max-w-md w-full shadow-2xl">
+            <h3 class="text-lg font-black text-emerald-400" id="insert-modal-title">🛡️ ĐÃ GỠ BOM!</h3>
+            <p class="text-xs text-gray-300 mb-4" id="insert-modal-desc">Bạn muốn giấu lá bài này vào đâu trong chồng bài?</p>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <button onclick="sendInsertCard(0)" class="col-span-2 bg-red-600 hover:bg-red-500 py-2.5 rounded-xl font-bold border border-white/20">😈 Ngay trên cùng (Bẫy người kế tiếp!)</button>
+                <button onclick="sendInsertCard(1)" class="bg-orange-600 hover:bg-orange-500 py-2.5 rounded-xl font-bold border border-white/20">🤫 Vị trí số 2 từ trên</button>
+                <button onclick="sendInsertCard(2)" class="bg-amber-600 hover:bg-amber-500 py-2.5 rounded-xl font-bold border border-white/20">😏 Vị trí số 3 từ trên</button>
+                <button onclick="sendInsertCard('random')" class="bg-blue-600 hover:bg-blue-500 py-2.5 rounded-xl font-bold border border-white/20">🎲 Ngẫu nhiên ở giữa</button>
+                <button onclick="sendInsertCard('bottom')" class="bg-emerald-600 hover:bg-emerald-500 py-2.5 rounded-xl font-bold border border-white/20">😇 Dưới đáy bộ bài</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHI VIỆN ĐỒNG ĐỘI (CO-OP BOSS RAID) -->
+    <div id="coop-support-modal" class="fixed inset-0 bg-black/90 z-50 hidden items-center justify-center p-4 text-center">
+        <div class="bg-stone-900 border-4 border-cyan-400 p-5 rounded-3xl max-w-4xl w-full shadow-2xl">
+            <h3 class="text-lg md:text-xl font-black text-cyan-300 uppercase">📦 CHI VIỆN ĐỒNG ĐỘI</h3>
+            <p class="text-xs text-gray-200 mb-3" id="coop-support-desc">Chọn 1 lá bài trên tay bạn để bắn thẳng sang hỗ trợ đồng đội (Hồi chiêu 3 lượt):</p>
+            <div id="coop-support-cards" class="flex items-end justify-center py-6 px-4 min-h-[210px] w-full overflow-visible"></div>
+            <button type="button" onclick="closeCoopSupportModal()" class="mt-2 bg-stone-800 hover:bg-stone-700 border border-stone-600 px-5 py-2 rounded-xl text-xs font-bold text-gray-300">
+                Hủy bỏ
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL CỨU VIỆN KHẨN CẤP 5 GIÂY (CO-OP BOSS RAID) -->
+    <div id="coop-emergency-modal" class="fixed inset-0 bg-black/90 z-[55] hidden items-center justify-center p-4 text-center">
+        <div class="bg-gradient-to-b from-red-950 via-stone-900 to-black border-4 border-yellow-400 p-6 rounded-3xl max-w-md w-full shadow-[0_0_70px_rgba(239,68,68,0.85)] flex flex-col items-center gap-3">
+            <div class="text-5xl animate-bounce">🚨💣</div>
+            <h3 class="text-xl font-black text-yellow-300 uppercase tracking-wide" id="coop-emergency-title">BÁO ĐỘNG ĐỎ! ĐỒNG ĐỘI DÍNH BOM!</h3>
+            <p class="text-xs text-gray-200 leading-relaxed" id="coop-emergency-desc">Đồng đội của bạn sắp nổ banh xác vì hết Gỡ Bom!</p>
+            <div class="w-full bg-stone-800 h-3 rounded-full overflow-hidden border border-stone-600 p-0.5">
+                <div id="coop-emergency-bar" class="bg-gradient-to-r from-yellow-400 via-orange-500 to-red-600 h-full rounded-full transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <div class="text-xs font-black text-amber-300">Còn <span id="coop-emergency-timer">5</span> giây để phản ứng...</div>
+            <button type="button" id="btn-coop-emergency-rescue" onclick="sendCoopEmergencyRescue()" class="hidden emergency-rescue-btn w-full bg-gradient-to-r from-red-600 via-rose-600 to-amber-500 hover:brightness-110 border-2 border-white py-3.5 px-4 rounded-2xl font-black text-sm text-white active:scale-95 transition">
+                🚑 BẮN DEFUSE CỨU ĐỒNG ĐỘI!
+            </button>
+            <div id="coop-emergency-wait-msg" class="hidden text-xs font-bold text-cyan-300 animate-pulse py-2">
+                ⏳ Đang chờ đồng đội bắn Defuse sang cứu bạn...
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHỌN LÕI CÔNG NGHỆ ROGUELIKE (#augment-select-modal) -->
+    <div id="augment-select-modal" class="fixed inset-0 bg-black/92 z-[60] hidden items-center justify-center p-3 text-center overflow-y-auto">
+        <div class="bg-gradient-to-b from-stone-900 via-stone-950 to-black border-4 border-amber-400 p-5 md:p-6 rounded-3xl max-w-4xl w-full shadow-[0_0_80px_rgba(245,158,11,0.5)] flex flex-col items-center gap-3">
+            <div class="inline-flex items-center gap-2 bg-amber-500/20 border border-amber-400/60 px-3.5 py-1 rounded-full text-[11px] font-black text-amber-300 uppercase tracking-wider">
+                <span>⚙️ HỆ THỐNG LÕI CÔNG NGHỆ ROGUELIKE</span>
+            </div>
+            <h3 class="text-xl md:text-2xl font-black text-yellow-300 uppercase" id="augment-modal-title">CHỌN 1 LÕI CHIẾN THUẬT ĐẦU TRẬN</h3>
+            <p class="text-xs text-gray-300 max-w-2xl" id="augment-modal-sub">
+                Mỗi Lõi Công Nghệ mang lại cơ chế đột phá riêng kèm điều kiện kích hoạt hoặc đánh đổi chiến thuật:
+            </p>
+            <div id="augment-mutator-banner" class="w-full bg-rose-950/80 border border-rose-500/60 rounded-2xl px-3.5 py-2 text-xs text-rose-200 flex items-center justify-center gap-2 flex-wrap"></div>
+            <div id="augment-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5 w-full my-1"></div>
+            <div id="augment-wait-banner" class="hidden text-xs font-bold text-cyan-300 animate-pulse py-1.5">
+                ⏳ Đã khóa Lõi! Đang chờ đồng đội hoàn tất lựa chọn...
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL KHO BÁU ĐỒNG ĐỘI (#team-armory-modal) -->
+    <div id="team-armory-modal" class="fixed inset-0 bg-black/92 z-[60] hidden items-center justify-center p-3 text-center overflow-y-auto">
+        <div class="bg-gradient-to-b from-amber-950 via-stone-950 to-black border-4 border-yellow-400 p-5 md:p-6 rounded-3xl max-w-4xl w-full shadow-[0_0_85px_rgba(250,204,21,0.65)] flex flex-col items-center gap-3">
+            <div class="text-4xl animate-bounce">🎁👑</div>
+            <div class="inline-flex items-center gap-2 bg-yellow-400/20 border border-yellow-300/70 px-3.5 py-1 rounded-full text-[11px] font-black text-yellow-200 uppercase tracking-wider">
+                <span>🏛️ KHO BÁU ĐỒNG ĐỘI (TEAM ARMORY)</span>
+            </div>
+            <h3 class="text-xl md:text-2xl font-black text-amber-300 uppercase">Chọn báu vật gửi cho đồng đội của bạn</h3>
+            <p class="text-xs text-amber-100/90 max-w-xl" id="team-armory-sub">
+                Vượt mốc vòng đấu! Bạn không chọn cho bản thân — hãy chọn 1 báu vật thần thoại để gửi tặng thẳng cho đồng đội:
+            </p>
+            <div id="team-armory-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5 w-full my-1"></div>
+            <div id="team-armory-wait" class="hidden text-xs font-bold text-cyan-300 animate-pulse py-1.5">
+                ⏳ Đã gửi quà cho đồng đội! Đang chờ đồng đội chọn quà tặng lại bạn...
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL BẢNG PHÁN XÉT CUỐI TRẬN (#boss-result-modal) -->
+    <div id="boss-result-modal" class="fixed inset-0 bg-black/92 z-[65] hidden items-center justify-center p-3 text-center overflow-y-auto">
+        <div class="bg-gradient-to-b from-stone-900 via-stone-950 to-black border-4 border-yellow-400 p-5 md:p-6 rounded-3xl max-w-3xl w-full shadow-[0_0_90px_rgba(250,204,21,0.65)] flex flex-col items-center gap-3">
+            <div class="text-5xl animate-bounce" id="boss-result-icon">🏆</div>
+            <h2 class="text-xl md:text-2xl font-black text-yellow-400 uppercase" id="boss-result-headline">BẢNG PHÁN XÉT CUỐI TRẬN</h2>
+            <p class="text-xs text-gray-300" id="boss-result-sub">Tổng kết chiến tích Co-op Boss Raid & Vinh danh huyền thoại:</p>
+
+            <!-- 3 CÚP VINH DANH -->
+            <div id="boss-result-trophies" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 w-full text-left"></div>
+
+            <!-- BẢNG CHÊ BÔI CHÚA HỀ BÓP TEAM -->
+            <div id="boss-result-shame" class="w-full bg-gradient-to-r from-fuchsia-950/90 via-rose-950/90 to-stone-950 border-2 border-pink-400/80 rounded-2xl p-3 text-left flex items-center gap-3 shadow-lg"></div>
+
+            <!-- BẢNG CHỈ SỐ CHI TIẾT -->
+            <div id="boss-result-stats-table" class="w-full bg-black/65 border border-stone-700 rounded-2xl p-3 text-xs"></div>
+
+            <div class="flex gap-3 w-full mt-1">
+                <button type="button" onclick="requestRestart()" class="flex-1 bg-gradient-to-r from-emerald-500 to-green-600 hover:brightness-110 border-2 border-white py-3 rounded-2xl font-black text-sm text-white shadow-lg active:scale-95 transition">
+                    🔄 Phục Thù / Đánh Boss Ván Mới
+                </button>
+                <button type="button" onclick="leaveRoom()" class="bg-stone-800 hover:bg-stone-700 border border-stone-600 px-5 py-3 rounded-2xl font-bold text-xs text-gray-200 active:scale-95 transition">
+                    🚪 Về Sảnh
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- THANH TRÊN CÙNG -->
+    <div class="w-full px-3 pt-2 flex items-start justify-between z-20 gap-2">
+        <div class="flex flex-col gap-1 shrink-0">
+            <div class="flex items-center gap-1.5">
+                <span id="my-role-badge" class="bg-gradient-to-r from-red-600 to-rose-700 text-xs font-bold px-3 py-0.5 rounded-full border border-yellow-400/60 shadow">...</span>
+                <span id="direction-badge" class="bg-stone-900/90 text-xs font-bold px-2.5 py-0.5 rounded-full border border-stone-600 text-cyan-300">↻ Thuận</span>
+            </div>
+            <div class="bg-black/70 px-3 py-0.5 rounded-full border border-stone-700 text-yellow-400 text-xs w-fit">
+                ⚡ Phải rút: <span id="turns-count" class="font-black text-white">1</span>
+            </div>
+        </div>
+
+        <!-- THANH VÒNG LƯỢT CHƠI (NGƯỜI ĐẾN LƯỢT TO ĐÙNG LÊN) -->
+        <div id="opponents-area" class="flex items-center justify-center gap-2 flex-1 px-2 pt-1 flex-nowrap overflow-visible"></div>
+
+        <!-- GÓC PHẢI: 2 NÚT TẮT NHẠC / TẮT ÂM + VÁN MỚI / THOÁT -->
+        <div class="flex flex-col gap-1.5 items-end shrink-0">
+            <div class="flex gap-1.5 items-center">
+                <button id="bgm-toggle-btn" onclick="SoundFX.toggleBGM()" class="bg-pink-600 hover:bg-pink-500 px-2.5 py-1 rounded-full font-bold text-white border border-pink-300 text-[11px] shadow active:scale-95 transition">
+                    🎵 Nhạc: Bật
+                </button>
+                <button id="sound-toggle-btn" onclick="SoundFX.toggleMute()" class="bg-amber-600 hover:bg-amber-500 px-2.5 py-1 rounded-full font-bold text-white border border-yellow-300 text-[11px] shadow active:scale-95 transition">
+                    🔊 Âm: Bật
+                </button>
+                <button onclick="if(confirm('Chia lại bài ván mới?')) requestRestart()" class="bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1 rounded-full font-bold text-white border border-emerald-400 text-[11px] shadow">
+                    🔄 Ván mới
+                </button>
+                <button onclick="if(confirm('Thoát phòng chơi?')) leaveRoom()" class="bg-stone-800 hover:bg-stone-700 px-2.5 py-1 rounded-full font-bold text-gray-300 border border-stone-600 text-[11px] shadow">
+                    🚪 Thoát
+                </button>
+            </div>
+            <div class="flex gap-1.5 bg-black/60 px-2.5 py-0.5 rounded-full border border-stone-700 text-sm shadow">
+                <button onclick="sendEmoji('😂')" class="hover:scale-125 transition">😂</button>
+                <button onclick="sendEmoji('😱')" class="hover:scale-125 transition">😱</button>
+                <button onclick="sendEmoji('😈')" class="hover:scale-125 transition">😈</button>
+                <button onclick="sendEmoji('🤬')" class="hover:scale-125 transition">🤬</button>
+                <button onclick="sendEmoji('❤️')" class="hover:scale-125 transition">❤️</button>
+                <button onclick="sendEmoji('💀')" class="hover:scale-125 transition">💀</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOSS RAID HUD (CHỈ HIỆN TRONG CHẾ ĐỘ CO-OP BOSS RAID) -->
+    <div id="coop-boss-hud" class="hidden w-full px-3 pt-1 flex flex-col items-center z-20 gap-1">
+        <!-- BONG BÓNG Ý ĐỒ BOSS (NỔI BẬT NGAY TRÊN THANH MÁU BOSS KÈM TOOLTIP) -->
+        <div id="coop-boss-intent-bubble" tabindex="0" onclick="this.classList.toggle('show-tip')" class="boss-intent-bubble bg-gradient-to-r from-amber-950/95 via-red-950/95 to-stone-950/95 border-2 border-yellow-300/90 px-3.5 py-1 rounded-full shadow-[0_6px_22px_rgba(0,0,0,0.9)] text-[11px] font-black text-yellow-200">
+            <span id="coop-boss-intent-icon" class="text-sm">⚔️</span>
+            <span id="coop-boss-intent">Ý đồ Boss: Đang thăm dò...</span>
+            <span class="text-[9px] bg-yellow-400/20 border border-yellow-300/50 text-yellow-200 px-1.5 py-0.2 rounded-full">?</span>
+            <div id="coop-boss-intent-tooltip" class="boss-intent-tooltip">
+                Đầu mỗi vòng, Boss bốc 1 lá ý đồ báo trước chiêu thức sắp tới để đội chuẩn bị đối phó!
+            </div>
+        </div>
+
+        <div id="coop-boss-card" class="coop-boss-card rounded-2xl px-4 py-2 max-w-2xl w-full flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 shrink-0 max-w-[46%]">
+                <div id="coop-boss-avatar" class="w-11 h-11 rounded-2xl bg-black/55 border-2 border-orange-400 flex items-center justify-center text-3xl shadow-lg shrink-0">🦁</div>
+                <div class="text-left min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span id="coop-boss-name" class="text-xs md:text-sm font-black text-amber-300 uppercase truncate">BOSS AI</span>
+                        <span id="coop-boss-turn-badge" class="hidden text-[9px] font-black bg-yellow-400 text-black px-2 py-0.5 rounded-full animate-pulse">⚡ LƯỢT BOSS</span>
+                        <span id="coop-boss-enrage-badge" class="hidden text-[9px] font-black bg-rose-600 text-white px-2 py-0.5 rounded-full border border-white animate-pulse">🔥 CUỒNG NỘ!</span>
+                    </div>
+                    <div id="coop-boss-passive-badge" class="text-[9.5px] font-bold text-amber-100/90 truncate mt-0.5">
+                        Nội tại Boss...
+                    </div>
+                </div>
+            </div>
+            <div class="flex-1 flex flex-col gap-1 min-w-[160px]">
+                <div class="flex justify-between items-center text-[10px] font-black">
+                    <span class="text-red-300">❤️ HP BOSS</span>
+                    <span id="coop-boss-hp-text" class="text-white">250 / 250</span>
+                </div>
+                <div class="w-full h-3 bg-stone-950 rounded-full overflow-hidden border border-red-500/50">
+                    <div id="coop-boss-hp-bar" class="h-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-300" style="width: 100%"></div>
+                </div>
+                <div class="flex justify-between items-center text-[10px] font-bold gap-2">
+                    <span id="coop-boss-shield-label" class="text-cyan-300">🛡️ Giáp Ảo</span>
+                    <span id="coop-boss-iron-layers" class="hidden text-[9.5px] font-black text-amber-300 bg-amber-950/80 border border-amber-400/50 px-1.5 rounded">🔩 3 Giáp Sắt</span>
+                    <span id="coop-boss-shield-text" class="text-cyan-200">0</span>
+                </div>
+                <div class="w-full h-1.5 bg-stone-950 rounded-full overflow-hidden border border-cyan-500/40">
+                    <div id="coop-boss-shield-bar" class="h-full bg-gradient-to-r from-cyan-400 to-sky-300 transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- THANH ĐỘT BIẾN HẮC ÁM CỦA BOSS & ĐẾM VÒNG KHO BÁU -->
+        <div id="coop-mutators-bar" class="flex items-center justify-center gap-1.5 flex-wrap max-w-3xl"></div>
+    </div>
+
+    <!-- KHU VỰC GIỮA BÀN CASINO -->
+    <div class="flex-1 flex items-center justify-center gap-7 md:gap-12 px-4 relative z-10">
+        <div id="draw-btn" onclick="sendDrawCard()" class="deck-3d cursor-pointer bg-gradient-to-b from-red-600 via-red-800 to-red-950 border-2 border-white flex flex-col items-center justify-between p-2.5 text-center relative group shrink-0">
+            <div id="deck-bomb-ping-badge" class="hidden deck-bomb-ping-badge absolute -top-3.5 left-1/2 -translate-x-1/2 bg-yellow-400 text-black text-[9.5px] font-black px-2 py-0.5 rounded-full border-2 border-red-600 shadow-lg whitespace-nowrap z-30">
+                💀⚠️ ĐỈNH LÀ BOM!
+            </div>
+            <div class="text-[9px] font-black tracking-wider uppercase text-yellow-300 bg-black/45 px-2.5 py-0.5 rounded-full">Bấm Rút Bài</div>
+            <div class="w-14 h-14 rounded-full bg-black/45 border-2 border-yellow-400 flex items-center justify-center text-3xl shadow-inner group-hover:scale-110 transition">💣</div>
+            <div>
+                <div class="text-[10px] font-black text-white uppercase">CHỒNG BÀI</div>
+                <div class="text-xs font-extrabold text-yellow-300">Còn <span id="deck-count">0</span> lá</div>
+            </div>
+        </div>
+
+        <div class="flex flex-col items-center justify-center max-w-md w-full text-center gap-2">
+            <div id="faceup-bomb-warning" class="hidden bg-purple-900 border-2 border-purple-300 text-white text-xs font-black px-4 py-1 rounded-full animate-bounce shadow-lg">
+                ⚠️ ĐỈNH BÀI ĐANG LÀ MÈO NỔ XÁM LẬT NGỬA!
+            </div>
+            <div id="turn-banner" class="text-xs font-extrabold uppercase tracking-wider px-4 py-1 rounded-full bg-stone-900/90 text-gray-300 border border-stone-700 shadow">
+                Đang tải...
+            </div>
+            <div class="w-full bg-black/80 px-4 py-2.5 rounded-2xl border border-yellow-500/25 shadow-2xl min-h-[3.2rem] flex items-center justify-center">
+                <span id="center-log" class="text-xs md:text-sm font-bold text-yellow-300 leading-relaxed block">
+                    Chào mừng Khoa & Chuyên đến với Mèo Nổ!
+                </span>
+            </div>
+            <div id="my-status-badges" class="flex gap-2 text-xs font-bold text-pink-300 flex-wrap justify-center"></div>
+        </div>
+
+        <div class="flex flex-col items-center gap-1 shrink-0">
+            <div id="discard-slot" class="w-[120px] h-[172px] rounded-2xl border-2 border-dashed border-white/25 flex items-center justify-center text-xs text-white/40 p-2 text-center relative">
+                Khay bài đánh
+            </div>
+            <span id="discard-count-label" class="text-[10px] text-gray-400 font-bold">Đã đánh: 0 lá</span>
+        </div>
+    </div>
+
+    <!-- THANH ĐỒNG ĐỘI, RADIO PING & CHI VIỆN CO-OP (CHỈ HIỆN TRONG CHẾ ĐỘ CO-OP BOSS RAID) -->
+    <div id="coop-bottom-bar" class="hidden w-full px-3 pb-1 flex items-center justify-center gap-2 md:gap-3 flex-wrap z-20">
+        <div id="coop-p1-panel" class="coop-wing-card rounded-2xl px-3 py-1.5 flex items-center gap-2 min-w-[135px] max-w-[215px]">
+            <span id="coop-p1-avatar" class="text-xl shrink-0">👦</span>
+            <div class="text-left min-w-0 flex-1">
+                <div id="coop-p1-name" class="text-[11px] font-black text-white truncate">P1</div>
+                <div id="coop-p1-status" class="text-[9.5px] font-bold text-gray-300 truncate">Chờ lượt...</div>
+            </div>
+        </div>
+
+        <!-- CỤM NÚT RADIO PING NHANH GẮN CẠNH AVATAR -->
+        <div id="coop-ping-bar" class="bg-stone-950/90 border border-yellow-400/45 rounded-2xl px-2 py-1 flex items-center gap-1 shadow-lg shrink-0">
+            <button type="button" onclick="sendTeamPing('HELP')" class="ping-sos-btn border border-red-200/80 px-2 py-1 rounded-xl text-[10px] font-black text-white active:scale-95 transition" title="Ping gọi đồng đội Chi Viện Defuse / Skip!">
+                🆘 Cứu tao!
+            </button>
+            <button type="button" onclick="sendTeamPing('TOP_BOMB')" class="bg-amber-600/90 hover:bg-amber-500 border border-yellow-200/70 px-2 py-1 rounded-xl text-[10px] font-black text-black active:scale-95 transition" title="Cảnh báo Đỉnh bài là Bom để Bot / Đồng đội né rút!">
+                ⚠️ Đỉnh là Bom!
+            </button>
+            <button type="button" onclick="sendTeamPing('BURST_DMG')" class="bg-orange-600/90 hover:bg-orange-500 border border-orange-200/70 px-2 py-1 rounded-xl text-[10px] font-black text-white active:scale-95 transition" title="Ra lệnh xả toàn bộ Đôi / Bộ Ba Mèo dồn sát thương Boss!">
+                🔥 Dồn sát thương!
+            </button>
+            <button type="button" onclick="sendTeamPing('CLOWN')" class="bg-fuchsia-700/85 hover:bg-fuchsia-600 border border-pink-200/70 px-2 py-1 rounded-xl text-[10px] font-black text-white active:scale-95 transition" title="Trêu chọc đồng đội!">
+                🤡 Chúa hề bóp team!
+            </button>
+        </div>
+
+        <div class="bg-stone-950/90 border border-amber-400/50 rounded-2xl px-3 py-1.5 flex items-center gap-3 shadow-lg shrink-0">
+            <div class="flex flex-col items-center leading-tight">
+                <span class="text-[9px] font-bold text-rose-300 uppercase">Sinh Lực Chung</span>
+                <span id="coop-team-hearts" class="text-sm tracking-widest">❤️❤️</span>
+            </div>
+            <button type="button" id="btn-coop-support" onclick="openCoopSupportModal()" class="bg-gradient-to-r from-cyan-600 to-teal-600 hover:brightness-110 border border-white/60 px-3 py-1.5 rounded-xl font-black text-[11px] text-white shadow active:scale-95 transition">
+                📦 Chi Viện
+            </button>
+            <button type="button" id="btn-coop-twin-strike" onclick="sendCoopTwinStrike()" class="hidden bg-gradient-to-r from-amber-500 to-rose-600 hover:brightness-110 border border-yellow-200 px-2.5 py-1.5 rounded-xl font-black text-[10.5px] text-white shadow active:scale-95 transition" title="Hợp Lực Song Sát: Ghép đôi 2 lá Mèo xuyên không gian gây 40 DMG & triệt tiêu Ý đồ Boss!">
+                ⚔️ Song Sát (40 DMG)
+            </button>
+            <button type="button" id="btn-coop-cosmic-reversal" onclick="sendCoopCosmicReversal()" class="hidden bg-gradient-to-r from-purple-600 to-cyan-500 hover:brightness-110 border border-white px-2.5 py-1.5 rounded-xl font-black text-[10.5px] text-white shadow active:scale-95 transition" title="Nghịch Chuyển Càn Khôn (1 lần/trận): Đảo ngược toàn bộ chồng bài rút (Đáy thành Đỉnh)!">
+                ☯️ Đảo Càn Khôn
+            </button>
+        </div>
+
+        <div id="coop-p2-panel" class="coop-wing-card rounded-2xl px-3 py-1.5 flex items-center gap-2 min-w-[135px] max-w-[215px]">
+            <span id="coop-p2-avatar" class="text-xl shrink-0">🤖</span>
+            <div class="text-left min-w-0 flex-1">
+                <div id="coop-p2-name" class="text-[11px] font-black text-white truncate">P2</div>
+                <div id="coop-p2-status" class="text-[9.5px] font-bold text-gray-300 truncate">Chờ lượt...</div>
+            </div>
+        </div>
+
+        <!-- THANH HIỂN THỊ LÕI CÔNG NGHỆ ĐỒNG ĐỘI & BÀI TÂM LINH TƯƠNG THÔNG -->
+        <div id="coop-augments-bar" class="w-full flex items-center justify-center gap-1.5 flex-wrap text-[10px]"></div>
+        <div id="coop-telepathy-strip" class="hidden w-full flex items-center justify-center gap-1 flex-wrap text-[10px]"></div>
+    </div>
+
+    <!-- KHU VỰC DƯỚI CÙNG: BÀI TRÊN TAY XÒE QUẠT -->
+    <div class="hand-dock">
+        <div id="hand-area" class="hand-fan-container"></div>
+    </div>
+
+    <!-- NÚT MỞ / THU GỌN PHÒNG THÍ NGHIỆM SANDBOX (CHỈ HIỆN Ở CHẾ ĐỘ TEST) -->
+    <button type="button" id="sandbox-toggle-btn" onclick="toggleSandboxDrawer()" class="hidden fixed right-3 top-20 z-[46] bg-gradient-to-r from-emerald-600 to-teal-700 hover:brightness-110 text-white text-xs font-black px-3 py-2 rounded-2xl border-2 border-yellow-300 shadow-[0_0_20px_rgba(16,185,129,0.6)] active:scale-95 transition">
+        🛠️ Sandbox God-Mode
+    </button>
+
+    <!-- BẢNG ĐIỀU KHIỂN SANDBOX GOD-MODE (#sandbox-panel - CHỈ HIỆN TRONG CHẾ ĐỘ TEST) -->
+    <aside id="sandbox-panel" class="sandbox-drawer hidden fixed right-3 top-20 bottom-24 w-72 md:w-80 bg-stone-950/92 border-2 border-emerald-400/70 rounded-3xl shadow-[0_0_45px_rgba(0,0,0,0.95)] z-[47] flex flex-col overflow-hidden text-left">
+        <div class="bg-gradient-to-r from-emerald-900/90 to-stone-900 px-3.5 py-2.5 border-b border-emerald-500/40 flex items-center justify-between gap-2">
+            <div>
+                <div class="text-xs font-black text-emerald-300 uppercase tracking-wide">🛠️ Phòng Thí Nghiệm</div>
+                <div class="text-[9.5px] text-amber-300 font-bold">LOCAL GOD-MODE • Tách biệt MQTT</div>
+            </div>
+            <button type="button" onclick="toggleSandboxDrawer(false)" class="bg-stone-800 hover:bg-stone-700 text-gray-300 text-[11px] font-bold px-2 py-1 rounded-xl border border-stone-600">
+                Thu gọn ✕
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto casino-scroll p-3 flex flex-col gap-3 text-xs">
+            <!-- BẬT / TẮT X-RAY & TIỆN ÍCH -->
+            <div class="flex flex-col gap-1.5">
+                <button type="button" id="btn-sandbox-xray" onclick="sandboxToggleXRay()" class="w-full bg-stone-800 hover:bg-stone-700 border border-cyan-400/60 py-2 px-3 rounded-xl font-black text-[11px] text-cyan-300 flex items-center justify-between transition">
+                    <span>👁️ X-Ray (Lật ngửa bài đối thủ)</span>
+                    <span id="sandbox-xray-badge" class="px-2 py-0.5 rounded-full bg-stone-900 text-gray-300 text-[10px]">TẮT</span>
+                </button>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" onclick="sandboxShuffleDeck()" class="bg-amber-700/80 hover:bg-amber-600 py-1.5 px-2 rounded-xl font-bold text-[10.5px] text-white border border-amber-300/40">
+                        🔀 Xào Bộ Bài
+                    </button>
+                    <button type="button" onclick="sandboxAdvanceTurn()" class="bg-indigo-700/80 hover:bg-indigo-600 py-1.5 px-2 rounded-xl font-bold text-[10.5px] text-white border border-indigo-300/40">
+                        ⏭️ Đổi Lượt Nhanh
+                    </button>
+                </div>
+            </div>
+
+            <!-- IN BÀI VÀO TAY / ĐẶT LÊN ĐỈNH BỘ BÀI -->
+            <div class="bg-black/55 p-2.5 rounded-2xl border border-stone-800 flex flex-col gap-2">
+                <div class="text-[11px] font-black text-yellow-300">🖨️ Máy In Bài & Cài Đỉnh Bộ Bài</div>
+                <select id="sandbox-card-select" class="w-full bg-stone-900 border border-stone-600 rounded-xl px-2.5 py-2 text-[11px] font-bold text-white focus:outline-none focus:border-yellow-400"></select>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" onclick="sandboxGiveCardToMe()" class="bg-gradient-to-r from-emerald-600 to-green-600 hover:brightness-110 py-2 px-2 rounded-xl font-black text-[10.5px] text-white border border-white/40 active:scale-95">
+                        🤲 In vào tay tôi
+                    </button>
+                    <button type="button" onclick="sandboxPutCardOnTop()" class="bg-gradient-to-r from-rose-600 to-orange-600 hover:brightness-110 py-2 px-2 rounded-xl font-black text-[10.5px] text-white border border-white/40 active:scale-95">
+                        ⬆️ Đặt lên đỉnh bài
+                    </button>
+                </div>
+            </div>
+
+            <!-- THANH TRƯỢT XEM TOÀN BỘ HOSTDECK TỪ ĐỈNH XUỐNG ĐÁY -->
+            <div class="bg-black/55 p-2.5 rounded-2xl border border-stone-800 flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-black text-pink-300">🔍 Soi hostDeck (Đỉnh ➡️ Đáy)</span>
+                    <span id="sandbox-deck-total" class="text-[10px] font-bold text-gray-300">0 lá</span>
+                </div>
+                <input id="sandbox-deck-slider" type="range" min="1" max="1" value="1" oninput="onSandboxDeckSliderInput(this.value)" class="w-full accent-pink-400 cursor-pointer h-2 bg-stone-800 rounded-lg">
+                <div id="sandbox-deck-inspect" class="bg-stone-900/90 border border-pink-500/40 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-yellow-200">
+                    Vị trí #1 (Đỉnh): --
+                </div>
+                <div id="sandbox-deck-list" class="max-h-40 overflow-y-auto casino-scroll flex flex-col gap-1 pr-1"></div>
+            </div>
+
+            <!-- KÍCH HOẠT NHANH HIỆU ỨNG VFX -->
+            <div class="bg-black/55 p-2.5 rounded-2xl border border-stone-800 flex flex-col gap-1.5">
+                <div class="text-[11px] font-black text-amber-300">✨ Test Nhanh Hiệu Ứng VFX (3s)</div>
+                <div id="sandbox-vfx-buttons" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- NHÚNG 5 MODULE JAVASCRIPT -->
+    <script src="sound.js"></script>
+    <script src="cards.js"></script>
+    <script src="vfx.js"></script>
+    <script src="ai.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

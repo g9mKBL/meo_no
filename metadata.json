@@ -1,0 +1,6 @@
+{
+  "name": "Mèo Nổ Casino AI - Khoa & Chuyên",
+  "description": "Web game Mèo Nổ (Exploding Kittens) Royal Casino Online Multiplayer kết hợp Bot AI 400 IQ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

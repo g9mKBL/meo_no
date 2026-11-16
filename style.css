@@ -1,0 +1,609 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+
+* {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+body {
+    font-family: 'Fredoka', sans-serif;
+    overflow: hidden;
+    background-color: #090505;
+    margin: 0;
+    padding: 0;
+}
+
+#rotate-warning { display: none; }
+@media screen and (orientation: portrait) and (max-width: 768px) {
+    #rotate-warning { display: flex !important; }
+}
+
+/* ==================== THẢM BÀN CASINO HOÀNG GIA (BACKGROUND CŨ NGUYÊN BẢN) ==================== */
+.casino-arena {
+    background: 
+        radial-gradient(circle at 50% 44%, rgba(185, 28, 28, 0.55) 0%, rgba(69, 10, 10, 0.9) 54%, #090505 100%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 8px);
+    box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.95);
+    position: relative;
+}
+
+.casino-arena::before {
+    content: "";
+    position: absolute;
+    inset: 14px 24px 20px 24px;
+    border: 2px solid rgba(250, 204, 21, 0.14);
+    border-radius: 180px;
+    pointer-events: none;
+    box-shadow: inset 0 0 50px rgba(250, 204, 21, 0.05);
+}
+
+/* ==================== THANH NGƯỜI CHƠI: ĐẾN LƯỢT AI THÌ NGƯỜI ĐÓ TO ĐÙNG LÊN ==================== */
+.player-node {
+    position: relative;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform-origin: top center;
+    background: rgba(24, 24, 27, 0.85);
+    border: 2px solid rgba(82, 82, 91, 0.7);
+    transform: scale(0.92);
+}
+
+@keyframes activeBossGlow {
+    0%, 100% {
+        box-shadow:
+            0 18px 40px rgba(0, 0, 0, 0.92),
+            0 0 30px rgba(250, 204, 21, 0.9),
+            inset 0 0 18px rgba(250, 204, 21, 0.35);
+    }
+    50% {
+        box-shadow:
+            0 24px 50px rgba(0, 0, 0, 0.96),
+            0 0 48px #fde047,
+            0 0 75px rgba(239, 68, 68, 0.7),
+            inset 0 0 26px rgba(250, 204, 21, 0.55);
+    }
+}
+
+.player-node.is-active-turn {
+    transform: translateY(16px) scale(1.45) !important;
+    margin-left: 20px !important;
+    margin-right: 20px !important;
+    z-index: 60 !important;
+    background: linear-gradient(145deg, #27272a 0%, #451a03 100%);
+    border: 3px solid #fde047;
+    animation: activeBossGlow 1.5s infinite ease-in-out;
+}
+
+@keyframes turnRibbonBounce {
+    0%, 100% { transform: translate(-50%, 0); }
+    50% { transform: translate(-50%, -3px); }
+}
+.turn-ribbon {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, #f59e0b, #fde047, #f59e0b);
+    color: #000;
+    font-size: 8.5px;
+    font-weight: 900;
+    padding: 1.5px 9px;
+    border-radius: 99px;
+    white-space: nowrap;
+    border: 1.5px solid #fff;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.7);
+    animation: turnRibbonBounce 1.2s infinite ease-in-out;
+}
+
+.turn-dir-arrow {
+    color: rgba(250, 204, 21, 0.65);
+    font-weight: 900;
+    font-size: 14px;
+    animation: pulseArrow 1.5s infinite;
+}
+@keyframes pulseArrow {
+    0%, 100% { opacity: 0.35; transform: scale(0.9); }
+    50% { opacity: 1; transform: scale(1.2); }
+}
+
+/* ==================== HỆ THỐNG BÀI TRÊN TAY ==================== */
+.hand-dock {
+    position: relative;
+    width: 100%;
+    height: 175px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    padding-bottom: 8px;
+    overflow: visible !important;
+    z-index: 40;
+}
+
+.hand-fan-container {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: visible !important;
+    padding: 0 30px;
+    max-width: 96vw;
+}
+
+.ek-card {
+    width: 120px;
+    height: 172px;
+    border-radius: 12px;
+    position: relative;
+    flex-shrink: 0;
+    cursor: pointer;
+    margin-left: var(--overlap, -18px);
+    transform: translateY(var(--y-off, 0px)) rotate(var(--rot, 0deg));
+    transform-origin: bottom center;
+    transition: 
+        width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        margin 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.24s ease;
+    box-shadow: -6px 8px 20px rgba(0, 0, 0, 0.85), 0 0 0 2.5px #ffffff;
+}
+
+.ek-card:first-child { margin-left: 0 !important; }
+
+@media (min-width: 1024px) {
+    .ek-card { width: 132px; height: 190px; }
+}
+
+.ek-card img, .ek-card-static img {
+    width: 100%;
+    height: 100%;
+    object-fit: fill !important;
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: high-quality;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+}
+
+.ek-card:hover {
+    width: 215px !important;
+    height: 309px !important;
+    transform: translateY(-28px) rotate(0deg) !important;
+    z-index: 999 !important;
+    margin-left: 14px !important;
+    margin-right: 14px !important;
+    box-shadow: 
+        0 28px 55px rgba(0, 0, 0, 0.95),
+        0 0 30px rgba(250, 204, 21, 0.95),
+        0 0 0 4px #fde047;
+}
+
+@media (min-width: 1024px) {
+    .ek-card:hover {
+        width: 245px !important;
+        height: 352px !important;
+        transform: translateY(-32px) rotate(0deg) !important;
+    }
+}
+
+.ek-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.38) 48%, rgba(253, 224, 71, 0.22) 52%, transparent 75%);
+    transform: translateX(-120%);
+    transition: transform 0.55s ease;
+    pointer-events: none;
+    z-index: 25;
+}
+.ek-card:hover::after { transform: translateX(120%); }
+
+.ek-card-static {
+    width: 150px;
+    height: 215px;
+    border-radius: 14px;
+    position: relative;
+    flex-shrink: 0;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.9), 0 0 0 3px #ffffff;
+}
+
+#nope-card-preview .ek-card-static {
+    width: 215px !important;
+    height: 309px !important;
+}
+
+/* ==================== CHỒNG BÀI RÚT 3D & KHAY BÀI ==================== */
+.deck-3d {
+    width: 120px;
+    height: 172px;
+    border-radius: 14px;
+    box-shadow: 
+        1px 1px 0 #fff, 2px 2px 0 #991b1b,
+        3px 3px 0 #fff, 4px 4px 0 #991b1b,
+        5px 5px 0 #fff, 6px 6px 0 #7f1d1d,
+        7px 7px 0 #fff, 8px 8px 0 #450a0a,
+        14px 20px 32px rgba(0, 0, 0, 0.9);
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.deck-3d:hover {
+    transform: translateY(-6px);
+    box-shadow: 1px 1px 0 #fff, 2px 2px 0 #991b1b, 3px 3px 0 #fff, 4px 4px 0 #991b1b, 0 20px 35px rgba(250, 204, 21, 0.45);
+}
+.deck-3d:active { transform: translate(4px, 4px); }
+
+#discard-slot .ek-card-static {
+    width: 120px !important;
+    height: 172px !important;
+}
+
+@keyframes ygoSlamToDiscard {
+    0% { transform: scale(1.75) translateY(-45px) rotate(14deg); }
+    70% { transform: scale(0.93) rotate(var(--rot, -6deg)); }
+    100% { transform: scale(1) rotate(var(--rot, -6deg)); }
+}
+.discard-anim { animation: ygoSlamToDiscard 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+/* ==================== SÓNG XUNG KÍCH & HIỆU ỨNG ĐỘC QUYỀN TỪNG LÁ ==================== */
+@keyframes shockwaveExpandFull {
+    0% { transform: translate(-50%, -50%) scale(0.1); opacity: 0.95; border-width: 22px; }
+    100% { transform: translate(-50%, -50%) scale(3.8); opacity: 0; border-width: 1px; }
+}
+.ygo-shockwave-ring {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 340px;
+    height: 340px;
+    border-radius: 50%;
+    border: 16px solid #fde047;
+    box-shadow: 0 0 45px #ef4444, inset 0 0 35px #fde047;
+    pointer-events: none;
+    z-index: 9600;
+    animation: shockwaveExpandFull 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes craterFadeOut {
+    0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+    18% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+    75% { transform: translate(-50%, -50%) scale(1); opacity: 0.9; }
+    100% { transform: translate(-50%, -50%) scale(1.12); opacity: 0; }
+}
+.ygo-slam-crater {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 620px;
+    height: 620px;
+    pointer-events: none;
+    z-index: 25;
+    animation: craterFadeOut 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Con mắt Tiên Tri chớp mắt (SEE / SEE_5X / REVEAL_FUTURE) */
+@keyframes mysticEyeBlink {
+    0% { transform: scaleY(0.05) scaleX(0.8); opacity: 0; }
+    20% { transform: scaleY(1.1) scaleX(1.05); opacity: 1; }
+    45% { transform: scaleY(0.12) scaleX(1.02); opacity: 1; }
+    65% { transform: scaleY(1.15) scaleX(1.08); opacity: 1; }
+    88% { transform: scaleY(1) scaleX(1); opacity: 1; }
+    100% { transform: scaleY(0.05) scaleX(1.2); opacity: 0; }
+}
+.mystic-eye-anim {
+    animation: mysticEyeBlink 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes magicCircleRotate {
+    0% { transform: scale(0.2) rotate(0deg); opacity: 0; }
+    25% { transform: scale(1.08) rotate(90deg); opacity: 1; }
+    80% { transform: scale(1) rotate(270deg); opacity: 1; }
+    100% { transform: scale(1.4) rotate(360deg); opacity: 0; }
+}
+.svg-magic-circle {
+    animation: magicCircleRotate 1.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes radarSweepSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(720deg); }
+}
+.radar-sweep-cone {
+    transform-origin: 150px 150px;
+    animation: radarSweepSpin 1.6s linear forwards;
+}
+
+@keyframes spinRays {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+.sunburst-rays {
+    background: conic-gradient(
+        from 0deg,
+        transparent 0deg 15deg, rgba(250, 204, 21, 0.22) 15deg 30deg,
+        transparent 30deg 45deg, rgba(239, 68, 68, 0.22) 45deg 60deg,
+        transparent 60deg 75deg, rgba(250, 204, 21, 0.22) 75deg 90deg,
+        transparent 90deg 105deg, rgba(239, 68, 68, 0.22) 105deg 120deg,
+        transparent 120deg 135deg, rgba(250, 204, 21, 0.22) 135deg 150deg,
+        transparent 150deg 165deg, rgba(239, 68, 68, 0.22) 165deg 180deg,
+        transparent 180deg 195deg, rgba(250, 204, 21, 0.22) 195deg 210deg,
+        transparent 210deg 225deg, rgba(239, 68, 68, 0.22) 225deg 240deg,
+        transparent 240deg 255deg, rgba(250, 204, 21, 0.22) 255deg 270deg,
+        transparent 270deg 285deg, rgba(239, 68, 68, 0.22) 285deg 300deg,
+        transparent 300deg 315deg, rgba(250, 204, 21, 0.22) 315deg 330deg,
+        transparent 330deg 345deg, rgba(239, 68, 68, 0.22) 345deg 360deg
+    );
+    animation: spinRays 14s linear infinite;
+}
+
+@keyframes showdownCardAppear {
+    0% { transform: translateY(80px) rotate(-12deg); opacity: 0; }
+    100% { transform: translateY(0) rotate(0deg); opacity: 1; }
+}
+.showdown-card-anim { animation: showdownCardAppear 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+@keyframes shakeScreen {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    15% { transform: translate(-18px, -12px) rotate(-2.5deg); }
+    30% { transform: translate(18px, 12px) rotate(2.5deg); }
+    45% { transform: translate(-14px, 8px) rotate(-1.5deg); }
+    60% { transform: translate(14px, -8px) rotate(1.5deg); }
+    75% { transform: translate(-6px, 4px) rotate(-0.5deg); }
+}
+.shake-boom { animation: shakeScreen 0.68s ease-in-out; }
+
+@keyframes floatUpEmoji {
+    0% { transform: translateY(20px) scale(0.5); opacity: 0; }
+    20% { transform: translateY(0px) scale(1.35); opacity: 1; }
+    80% { transform: translateY(-95px) scale(1.1); opacity: 1; }
+    100% { transform: translateY(-140px) scale(0.8); opacity: 0; }
+}
+.floating-emoji {
+    position: fixed;
+    z-index: 95;
+    pointer-events: none;
+    animation: floatUpEmoji 2.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ygo-boss-banner {
+    background: linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.96) 15%, rgba(127, 29, 29, 0.98) 50%, rgba(15, 23, 42, 0.96) 85%, transparent 100%);
+    border-top: 3px solid #facc15;
+    border-bottom: 3px solid #facc15;
+    transform: skewX(-14deg);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.95), 0 0 25px rgba(239, 68, 68, 0.7);
+}
+
+@keyframes speedLinesMove {
+    0% { background-position: 0 0; }
+    100% { background-position: 400px 400px; }
+}
+.master-duel-speedlines {
+    background: repeating-linear-gradient(
+        -35deg,
+        transparent 0px,
+        transparent 28px,
+        rgba(250, 204, 21, 0.07) 28px,
+        rgba(250, 204, 21, 0.07) 32px,
+        transparent 32px,
+        transparent 70px,
+        rgba(239, 68, 68, 0.08) 70px,
+        rgba(239, 68, 68, 0.08) 76px
+    );
+    background-size: 200% 200%;
+    animation: speedLinesMove 1.2s linear infinite;
+}
+
+.steal-pick-card {
+    width: 118px;
+    height: 170px;
+    margin-left: -16px;
+    cursor: pointer;
+    transform-origin: bottom center;
+    transition: all 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.steal-pick-card:first-child {
+    margin-left: 0;
+}
+.steal-pick-card:not(.is-picked):hover {
+    transform: translateY(-28px) scale(1.16) rotate(0deg) !important;
+    z-index: 60 !important;
+    margin-left: 8px;
+    margin-right: 20px;
+    filter: drop-shadow(0 15px 25px rgba(250, 204, 21, 0.8));
+}
+
+/* ==================== PHASE 1: SẢNH 6 GHẾ, X-RAY & SANDBOX GOD-MODE ==================== */
+.casino-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+.casino-scroll::-webkit-scrollbar-track {
+    background: rgba(15, 10, 10, 0.7);
+    border-radius: 99px;
+}
+.casino-scroll::-webkit-scrollbar-thumb {
+    background: rgba(250, 204, 21, 0.45);
+    border-radius: 99px;
+}
+.casino-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(250, 204, 21, 0.8);
+}
+
+.xray-hand-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-top: 3px;
+    max-height: 46px;
+    overflow-y: auto;
+}
+
+.xray-card-chip {
+    font-size: 8px;
+    line-height: 1.15;
+    padding: 1px 4px;
+    border-radius: 5px;
+    font-weight: 800;
+    border: 1px solid rgba(255,255,255,0.28);
+    white-space: nowrap;
+}
+
+.sandbox-drawer {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+/* ==================== PHASE 2: CO-OP BOSS RAID HUD & TEAM WINGS ==================== */
+.coop-boss-card {
+    background: linear-gradient(145deg, rgba(69, 10, 10, 0.92) 0%, rgba(17, 24, 39, 0.96) 100%);
+    border: 2.5px solid rgba(251, 146, 60, 0.75);
+    box-shadow: 0 12px 38px rgba(0, 0, 0, 0.92), 0 0 28px rgba(239, 68, 68, 0.45);
+    transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.coop-boss-card.is-boss-turn {
+    border-color: #fde047;
+    transform: scale(1.06);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.96), 0 0 42px rgba(250, 204, 21, 0.85), 0 0 65px rgba(239, 68, 68, 0.7);
+}
+
+.coop-wing-card {
+    background: rgba(15, 23, 42, 0.88);
+    border: 2px solid rgba(100, 116, 139, 0.55);
+    transition: all 0.28s ease;
+}
+
+.coop-wing-card.is-active-wing {
+    border-color: #34d399;
+    box-shadow: 0 0 22px rgba(52, 211, 153, 0.45);
+    background: rgba(6, 78, 59, 0.55);
+}
+
+.coop-wing-card.is-reinforce-wing {
+    border-color: #facc15;
+    box-shadow: 0 0 20px rgba(250, 204, 21, 0.45);
+}
+
+@keyframes emergencyPulse {
+    0%, 100% { box-shadow: 0 0 25px rgba(239, 68, 68, 0.7), 0 0 0 3px #facc15; }
+    50% { box-shadow: 0 0 55px rgba(250, 204, 21, 0.95), 0 0 0 5px #ef4444; }
+}
+.emergency-rescue-btn {
+    animation: emergencyPulse 0.85s infinite ease-in-out;
+}
+
+/* ==================== PHASE 3: BOSS INTENT BUBBLE, TOOLTIP & RADIO PING ==================== */
+.coop-boss-card.is-enraged {
+    border-color: #f43f5e !important;
+    box-shadow: 0 12px 44px rgba(0, 0, 0, 0.95), 0 0 38px rgba(244, 63, 94, 0.85), inset 0 0 22px rgba(220, 38, 38, 0.45);
+}
+
+.boss-intent-bubble {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: help;
+    animation: intentFloat 2.1s ease-in-out infinite;
+}
+
+@keyframes intentFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-2.5px); }
+}
+
+.boss-intent-tooltip {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) scale(0.95);
+    width: 265px;
+    background: rgba(9, 9, 11, 0.97);
+    border: 1.5px solid #fde047;
+    color: #fef3c7;
+    padding: 8px 10px;
+    border-radius: 12px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: left;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.95);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 90;
+}
+
+.boss-intent-bubble:hover .boss-intent-tooltip,
+.boss-intent-bubble:focus .boss-intent-tooltip,
+.boss-intent-bubble.show-tip .boss-intent-tooltip {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+}
+
+@keyframes sosBlink {
+    0%, 100% { background-color: rgba(220, 38, 38, 0.92); box-shadow: 0 0 12px rgba(239, 68, 68, 0.8); }
+    50% { background-color: rgba(239, 68, 68, 1); box-shadow: 0 0 22px rgba(254, 202, 202, 0.95); }
+}
+
+.ping-sos-btn {
+    animation: sosBlink 1.15s infinite ease-in-out;
+}
+
+.deck-bomb-ping-badge {
+    animation: turnRibbonBounce 0.9s infinite ease-in-out;
+}
+
+/* ==================== PHASE 4: ROGUELIKE AUGMENTS, ARMORY & JUDGMENT BOARD ==================== */
+@keyframes augmentCardFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+}
+
+.augment-card {
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    animation: augmentCardFloat 3.4s infinite ease-in-out;
+}
+
+.augment-card:hover {
+    transform: translateY(-8px) scale(1.03);
+}
+
+.augment-tier-SILVER {
+    background: linear-gradient(160deg, rgba(51, 65, 85, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+    border: 2px solid #cbd5e1;
+    box-shadow: 0 0 24px rgba(148, 163, 184, 0.35), inset 0 0 18px rgba(255, 255, 255, 0.08);
+}
+
+.augment-tier-GOLD {
+    background: linear-gradient(160deg, rgba(120, 53, 15, 0.95) 0%, rgba(28, 25, 23, 0.98) 100%);
+    border: 2px solid #facc15;
+    box-shadow: 0 0 28px rgba(250, 204, 21, 0.45), inset 0 0 22px rgba(250, 204, 21, 0.14);
+}
+
+.augment-tier-DIAMOND {
+    background: linear-gradient(160deg, rgba(88, 28, 135, 0.95) 0%, rgba(15, 23, 42, 0.98) 55%, rgba(8, 51, 68, 0.98) 100%);
+    border: 2px solid #38bdf8;
+    box-shadow: 0 0 34px rgba(56, 189, 248, 0.55), 0 0 16px rgba(232, 121, 249, 0.45), inset 0 0 24px rgba(56, 189, 248, 0.18);
+}
+
+.armory-chest-card {
+    background: linear-gradient(165deg, rgba(120, 53, 15, 0.95) 0%, rgba(69, 26, 3, 0.98) 50%, rgba(23, 23, 23, 0.98) 100%);
+    border: 2px solid #fbbf24;
+    box-shadow: 0 0 30px rgba(251, 191, 36, 0.4), inset 0 0 20px rgba(251, 191, 36, 0.12);
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+}
+
+.armory-chest-card:hover {
+    transform: translateY(-7px) scale(1.03);
+    box-shadow: 0 0 42px rgba(251, 191, 36, 0.75), inset 0 0 26px rgba(251, 191, 36, 0.24);
+}
+
+@keyframes sixthSenseHeartbeat {
+    0%, 100% { box-shadow: 0 0 18px rgba(239, 68, 68, 0.75), 0 0 0 0 rgba(239, 68, 68, 0.65); transform: scale(1); }
+    20% { box-shadow: 0 0 38px rgba(239, 68, 68, 1), 0 0 0 10px rgba(239, 68, 68, 0); transform: scale(1.055); }
+    40% { box-shadow: 0 0 26px rgba(239, 68, 68, 0.9); transform: scale(1.02); }
+    60% { box-shadow: 0 0 44px rgba(220, 38, 38, 1), 0 0 0 14px rgba(220, 38, 38, 0); transform: scale(1.065); }
+}
+
+.sixth-sense-pulse {
+    animation: sixthSenseHeartbeat 1.15s infinite ease-in-out !important;
+    border-color: #f87171 !important;
+}

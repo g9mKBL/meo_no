@@ -1,0 +1,244 @@
+Dưới đây là Hồ Sơ Bàn Giao Dự Án (Project Handover Document) tổng hợp toàn bộ
+kiến trúc, luật chơi, thuật toán AI và các nguyên tắc kỹ thuật của dự án Mèo Nổ
+Royal Casino Online. Bạn có thể đưa trực tiếp tài liệu này cho AI ở môi trường
+mới để nắm bắt ngay 100% bối cảnh.
+
+1. TỔNG QUAN DỰ ÁN
+
+  - Mục tiêu cốt lõi: Xây dựng web game Mèo Nổ (Exploding Kittens) Online
+    Multiplayer kết hợp Bot AI dành riêng cho 2 người chơi thật là Khoa (Chủ
+    phòng / Host - myPlayerId = 0) và Chuyên (Khách / Client - myPlayerId = 1),
+    cùng tùy chọn thêm từ 0 đến 4 Bot AI (tổng tối đa 6 người chơi trên bàn).
+  - Cơ chế mạng (Multiplayer Architecture):
+      - Hoạt động theo mô hình Host-Authoritative thông qua WebSockets MQTT công
+        cộng (wss://broker.emqx.io:8084/mqtt và
+        wss://broker.hivemq.com:8884/mqtt).
+      - Máy của Khoa (Host) nắm giữ bộ bài rút bí mật (hostDeck), xử lý toàn bộ
+        luật chơi, chạy bộ đếm ngược 5 giây chờ chặn NOPE, điều khiển lượt đi
+        của Bot AI và đồng bộ trạng thái G sang máy của Chuyên (Client).
+  - Phong cách thiết kế (UI/UX & Audio-Visual):
+      - Bàn đấu Royal Casino màn hình ngang (Landscape): Giữ cố định tông nền Đỏ
+        - Đen trầm ấm (#090505 kết hợp radial gradient đỏ thẫm), tuyệt đối không
+        dùng nền trắng hay chớp trắng toàn màn hình gây chói mắt (ngoại trừ duy
+        nhất khoảnh khắc nổ của lá Bom Nguyên Tử).
+      - Spotlight người đi lượt: Thanh người chơi nằm trên 1 hàng ngang duy
+        nhất; đến lượt ai thì khung của người đó tự động phóng to (scale(1.45)),
+        hạ thấp xuống kèm hào quang vàng và có Băng rôn Chuyển Lượt cắt ngang
+        màn hình.
+      - Bài trên tay xòe quạt thông minh: Tự động tính toán khoảng cách gối
+        chồng (calcDynamicScreenFitOverlap) để dù cầm trên 20 lá bài cũng không
+        bao giờ bị tràn viền màn hình; rê chuột vào lá bài sẽ phóng to sắc nét
+        HD.
+      - Hiệu ứng VFX chuyên biệt 60FPS (vfx.js): Mỗi lá bài chức năng có một
+        kịch bản đồ họa nhiều lớp (multi-layer) riêng biệt đúng với tính chất
+        của lá bài đó, chạy mượt 60FPS nhờ kỹ thuật nướng sẵn hạt sáng
+        (Pre-baked Glow Sprites trên Offscreen Canvas) kết hợp DOM 3D.
+      - Âm thanh thủ tục (sound.js): Tổng hợp 100% bằng Web Audio API (nhạc nền
+        Funky Casino 125 BPM + tiếng lướt bài tách tách, tiếng lật bài 3D, tiếng
+        chém kiếm, xào bài, nổ bom) mà không phụ thuộc file âm thanh bên ngoài.
+        Có 2 nút bật/tắt riêng cho 🎵 Nhạc (BGM) và 🔊 Âm (SFX).
+
+2. TOÀN BỘ TÍNH NĂNG, LUẬT CHƠI & ĐẠI NÃO BOT AI
+
+2.1. Sảnh chờ & Khởi tạo ván đấu
+
+  - Tùy chọn số lượng Bot (0 đến 4 Bot) và thanh trượt điều chỉnh Độ thông minh
+    của Bot (100 IQ -> 400 IQ).
+  - Tùy chọn bật/tắt 4 gói mở rộng: Imploding Kittens, Streaking Kittens,
+    Barking Kittens, và Thẻ Đặc Biệt (Zombie Kittens + Good vs Evil).
+  - Luật chia bài đầu ván chuẩn quốc tế: Mỗi người chơi (cả Khoa, Chuyên và Bot)
+    luôn được phát sẵn 1 lá DEFUSE + 7 lá bài ngẫu nhiên (tổng 8 lá). Bỏ thêm 2
+    lá DEFUSE dư (và 2 lá ZOMBIE_KITTEN nếu bật gói Đặc Biệt) vào bộ bài rút.
+    Tổng số quả Bom chèn vào bộ bài = (Tổng số người chơi - 1) + (1 quả nếu bật
+    Streaking Kittens).
+
+2.2. Hệ thống Combo Bài Mèo (Cat Combos)
+
+Hỗ trợ 5 loại Mèo thường (CAT_TACO, CAT_RAINBOW, CAT_POTATO, CAT_BEARD,
+CAT_MELON) và 2 loại Mèo Đa Năng/Wild Cat (FERAL_CAT, GODCAT). Khi rút bài Mèo
+khỏi tay sẽ trả về đúng danh sách các lá thực tế đã dùng để đưa vào
+G.discardPile:
+
+1.  Đánh Đôi (2 lá Mèo cùng loại): Mở #steal-pick-modal xòe toàn bộ bài úp của
+    đối thủ để người đánh tự tay chọn 1 lá và lật mở 3D (riêng lá GODCAT có mặt
+    lưng màu vàng đặc trưng nên có thể nhận diện khi xòe bài đúng luật gốc).
+2.  Đánh Bộ Ba (3 lá Mèo cùng loại): Mở bảng danh sách toàn bộ thẻ bài để chỉ
+    định tên 1 lá bài muốn đòi từ đối thủ. Nếu đối thủ có trên tay, lá đó lập
+    tức thuộc về người đánh.
+3.  Đánh Bộ 5 Lá Mèo Khác Loại: Mở #discard-pick-modal hiển thị toàn bộ các lá
+    trong Khay Bài Đã Đánh (G.discardPile) để người đánh tự chọn thu hồi 1 lá
+    bất kỳ về tay.
+
+2.3. Luật chuẩn của toàn bộ lá bài chức năng (Chuẩn hóa theo 5 PDF gốc)
+
+  - NOPE (Không!): Đánh chặn trong cửa sổ 5 giây (G.pendingNope) để vô hiệu hóa
+    chiêu thức vừa tung ra (trừ Defuse, Bomb và Barking Kitten). Đánh Nope chồng
+    lên Nope tạo thành YUP! (chiêu sống lại). Nút "⏩ Bỏ qua chờ" chỉ cắt đếm
+    ngược khi tất cả người chơi thật còn sống đều đã bấm và bắt buộc phải chạy
+    kiểm tra Nope của Bot trước.
+  - ATTACK (2x), TARGET_ATTACK (2x), PERSONAL_ATTACK (3x), ATTACK_DEAD (3x × số
+    người chết): Kết thúc lượt không cần rút bài và ép mục tiêu gánh số lượt
+    tương ứng. Nếu người đang bị Attack đánh tiếp một lá Attack bất kỳ, toàn bộ
+    số lượt chưa rút hiện tại sẽ cộng dồn (stack) thêm số lượt của lá Attack mới
+    chuyển sang mục tiêu tiếp theo. Nếu gỡ bom giữa chừng khi đang chịu nhiều
+    lượt, chỉ giảm đi 1 lượt.
+  - SKIP & SUPER_SKIP: SKIP kết thúc 1 lượt phải rút; SUPER_SKIP xóa sạch toàn
+    bộ mọi lượt phải rút (kể cả khi đang bị dồn Attack).
+  - REVERSE (Đảo Chiều): Đảo ngược chiều vòng đánh (G.direction *= -1), trao
+    Vòng Cổ Xấu Hổ (📡) cho người đánh và kết thúc 1 lượt không cần rút bài.
+  - SEE (3x), SEE_5X (5x), REVEAL_FUTURE (Công khai 3 lá), CLAIRVOYANCE (Thấu
+    thị vị trí Bom): Soi các lá trên đỉnh bộ bài hoặc dò chính xác khoảng cách
+    tới quả Bom gần nhất.
+  - ALTER_3X (3x), ALTER_5X (5x), SHARE_FUTURE (Sửa 3x & cho người kế tiếp xem):
+    Mở #alter-modal hiển thị các lá trên đỉnh. Giữ nguyên các lá trên màn hình
+    kèm nhãn vị trí (🔥 TRÊN CÙNG (Rút đầu), 📍 Vị trí #2...), cho phép bấm lại
+    vào lá đã chọn để bỏ chọn, hoặc bấm nút ↩️ Lùi 1 lá và 🔄 Xếp lại từ đầu.
+  - DIG_DEEPER (Đào Sâu): Rút lá trên cùng lên xem trong #special-decision-modal
+    và chọn: (1) Giữ lá đó vào tay (kết thúc lượt), hoặc (2) Không lấy -> Đặt lá
+    đó lại lên đỉnh và bắt buộc rút lá thứ 2 bên dưới.
+  - RAISING_HECK (Triệu Hồi Địa Ngục): Xem lá dưới đáy bộ bài trong
+    #special-decision-modal và chọn: (1) Lấy luôn vào tay, hoặc (2) Đặt lên ĐỈNH
+    bộ bài để bẫy người sau. Dù chọn cách nào cũng kết thúc lượt.
+  - BURY (Chôn Giấu): Không được đánh khi đang dính bẫy ILL_TAKE_THAT. Khi đánh
+    sẽ rút xem lá trên cùng, chọn vị trí nhét lại vào bộ bài (#bomb-modal) và
+    kết thúc lượt.
+  - DRAW_BOTTOM (Rút Đáy) & SWAP_TOP_BOTTOM (Tráo Đầu Đuôi): Rút lá dưới đáy bộ
+    bài hoặc đổi chỗ lá đầu và lá cuối.
+  - STREAKING_KITTEN (Mèo Chạy Rông): Khi giữ trên tay được phép ôm 1 quả BOMB /
+    DEVILCAT mà không nổ. Nếu mất STREAKING_KITTEN hoặc người khác cướp/nhận
+    trúng quả BOMB từ tay người này (handleStolenBombIntoHand), quả bom phát nổ
+    ngay lập tức!
+  - IMPLODING_BOMB (Mèo Nổ Xám): Không thể dùng Gỡ Bom, không thể giấu bằng
+    STREAKING_KITTEN. Lần 1 rút trúng được chọn chỗ nhét lại ở trạng thái lật
+    ngửa (IMPLODING_BOMB_FACEUP, có cảnh báo trên bàn khi nằm ở đỉnh bài). Lần 2
+    rút trúng nổ chết ngay lập tức.
+  - TOWER_OF_POWER (Tháp Quyền Lực): Đội Vương miện chứa 6 lá bài từ
+    towerStashPool (hasCrown = true). Mọi đòn cướp bài (Đôi, Bộ Ba, Xin Xỏ) nhắm
+    vào người này đều chỉ lấy được bài trong crownStash cho đến khi cạn hết 6
+    lá.
+  - BARKING_KITTEN (Mèo Sủa): Không thể bị Nope và không kết thúc lượt. Nếu có
+    người khác đang giữ lá BARKING_KITTEN còn lại (trên tay hoặc đã đặt ngửa),
+    người đó bị kích nổ ngay (phải mất 1 DEFUSE / ZOMBIE_KITTEN / GODCAT hoặc
+    chết). Nếu chưa ai có lá thứ 2, đặt ngửa trước mặt (barkingFaceUp = true).
+  - ARMAGEDDON (Ngày Tận Thế): Chọn 1 đối thủ và bí mật xếp GODCAT & DEVILCAT
+    (SELF hoặc TARGET). Đối thủ mở #special-decision-modal chọn Giữ Nguyên
+    (KEEP) hoặc Đổi Chỗ (SWAP). Ai nhận GODCAT lấy vào tay; ai dính DEVILCAT bị
+    nổ ngay (triggerDevilcatExplosion — mất 1 lá Gỡ Bom mà không nhét DEVILCAT
+    vào chồng bài rút, hoặc chết). Kết thúc lượt.
+  - GODCAT (Thần Mèo): Khi bấm vào trong lượt sẽ mở menu cho phép biến hình
+    (morphKey) thành bất kỳ lá bài chức năng nào (trừ Nope) hoặc ghép bộ Mèo.
+    Khi nổ mà hết Defuse thường, GODCAT tự động cứu mạng. Sau khi đánh ra không
+    đi vào discardPile.
+  - GARBAGE_COLLECTION (Thu Gom Rác), POTLUCK (Góp Gạo), FEED_DEAD (Cúng Cô
+    Hồn), GRAVE_ROBBER (Kẻ Đào Mộ): Mở #mass-contribute-modal
+    (G.waitingMassContribute) để từng người chơi thật tự tay chọn đúng lá bài
+    trên tay mình muốn nộp (với GARBAGE_COLLECTION / POTLUCK, người chơi có thể
+    chọn nộp luôn quả BOMB đang giữ nhờ Mèo Chạy Rông để gài bẫy cả bàn!).
+  - ZOMBIE_KITTEN (Mèo Zombie): Vừa cứu người nổ vừa hồi sinh 1 người đã chết
+    sống lại, đồng thời tự động bổ sung thêm 1 quả BOMB vào chồng bài rút để đảm
+    bảo cân bằng số bom.
+
+2.4. Đại Não Bot AI 400 IQ & Đa Nhân Cách (ai.js)
+
+  - 8 Nhân cách chiến thuật động (DYNAMIC_PERSONA_POOL): Đầu mỗi ván mới
+    (randomizeBotPersonasForNewMatch), mỗi Bot tự bốc ngẫu nhiên một nhân cách
+    (Kẻ Gài Bẫy Tâm Lý, Sát Thủ Đếm Bài, Trùm Phản Đòn Nope, Đạo Chích Lột Đồ,
+    Kẻ Đâm Sau Lưng, Kiện Tướng Phòng Thủ, Kẻ Thao Túng Thời Gian, Chuyên Gia
+    Hủy Diệt) hiển thị dưới tên Bot và chi phối lối đánh + câu thoại LLM.
+  - Đọc vị hành vi người chơi (botRecordPlayerAction): Nếu Khoa hoặc Chuyên vừa
+    dùng bài soi tương lai (SEE, ALTER...) xong mà lập tức đánh bài né lượt rút
+    (SKIP, ATTACK, REVERSE...) không chịu rút bài, Bot ở mức >= 300 IQ lập tức
+    suy luận đỉnh bài đang có Bom (knownTopCardIsBomb = true).
+  - Bẫy Nope Chí Mạng (shouldBotPlayNope): Khi biết đỉnh bài đang là Bom mà đối
+    thủ định đánh SKIP / ATTACK / SHUFFLE... để thoát thân, Bot tung NOPE chặn
+    đường sống, ép đối thủ phải rút thẳng vào quả Bom.
+  - Gài Bom Tính Lượt (chooseSmartBombInsertPosition & ALTER): Khi xếp bài tương
+    lai hoặc nhét lại Bom, Bot tính chính xác số lượt phải rút (G.turnsToTake)
+    để đặt đủ số lá an toàn cho bản thân rút hết và đặt quả Bom nằm ngay lá tiếp
+    theo cho đối thủ kế tiếp dính bẫy.
+
+3. KIẾN TRÚC FILE & LUỒNG DỮ LIỆU CỐT LÕI
+
+Dự án gồm 7 file code và 45 file ảnh .jpg nằm chung trong 1 thư mục:
+
+1.  index.html: Khung DOM tĩnh, Sảnh chờ, Thanh trượt #bot-iq-slider, Bàn chơi
+    chính và các Modal cơ bản (#gameover-modal, #nope-modal, #target-modal,
+    #alter-modal, #bomb-modal). Nhúng các script theo đúng thứ tự: sound.js ->
+    cards.js -> vfx.js -> ai.js -> game.js.
+2.  style.css: Toàn bộ hệ thống styling Casino, hiệu ứng
+    .player-node.is-active-turn, hiệu ứng bài xòe quạt .ek-card, và
+    .steal-pick-card:not(.is-picked):hover.
+3.  sound.js: Đối tượng toàn cục SoundFX quản lý Web Audio API (init,
+    toggleMute, toggleBGM, startBGM, cardHover, cardFlipReveal, balatroPop,
+    cardSnap, masterDuelSummon, laserSlash, riffleShuffle, nukeExplosion,
+    ygoSlamImpact, turnSwitchBoom).
+4.  cards.js: Từ điển CARD_INFO (47 mã thẻ bài), BOT_TEMPLATES, hàm tạo HTML thẻ
+    bài createCardHTML(), và 4 hàm xử lý tổ hợp Mèo (getCatComboMaxCount,
+    canPlayFiveDifferentCats, removeFiveDifferentCatsFromHand,
+    removeCatComboCardsFromHand — trả về mảng các lá đã rút).
+5.  vfx.js: Engine Canvas StoryboardCanvasEngine sử dụng Pre-baked Glow Sprites
+    (SPRITES), hàm lật bài 3D khi rút animateDrawCardWith3DFlip(), hàm bay bài
+    vật lý animatePhysicalCardFlight(), tự động phát hiện chuyển lượt
+    spawnTurnChangeCutIn(), và hàm điều phối 22 kịch bản hiệu ứng riêng biệt
+    playCardUniqueFX(fxData).
+6.  ai.js: Quản lý botIQLevel, botMemory, DYNAMIC_PERSONA_POOL,
+    botRecordPlayerAction(), shouldBotPlayNope(), chooseSmartCardToContribute(),
+    chooseSmartBombInsertPosition(), computeGrandmasterMove(), và
+    botTurnLogic().
+7.  game.js: Quản lý kết nối MQTT (connectCloudRoom, conn), biến trạng thái toàn
+    cục G, mảng hostDeck, hàm khởi tạo initGameHost(), hàm vẽ giao diện
+    renderUI(), và bộ xử lý lệnh trung tâm handleClientCommand(data).
+
+4. NGUYÊN TẮC BẤT DI BẤT DỊCH (TUYỆT ĐỐI KHÔNG ĐƯỢC LÀM HỎNG)
+
+Khi phát triển tiếp hoặc chỉnh sửa trên môi trường mới, AI lập trình viên bắt
+buộc phải tuân thủ 8 nguyên tắc sống còn sau đây (đây là những lỗi đã được khắc
+phục triệt để):
+
+1.  Chống đóng băng màn hình Client khi Restart (G.matchEpoch & G.stateSeq):
+      - Trong handleServerState(data), luôn phải kiểm tra if
+        (data.state.matchEpoch !== currentMatchEpoch) trước để reset
+        lastStateSeqReceived = -1 cùng toàn bộ các cờ animation khi bắt đầu ván
+        mới. Tuyệt đối không reset G.stateSeq về 1 mà không đổi matchEpoch, nếu
+        không máy của Chuyên sẽ bỏ qua toàn bộ gói tin của ván mới.
+2.  Chống kẹt game khi người đội Vương Miện chết hoặc thiếu Bom
+    (handlePlayerDeathCleanup & ensureDeckHasEnoughBombs):
+      - Bất cứ khi nào một người chơi chết (alive = false do nổ bom, Mèo Nổ Xám,
+        Mèo Sủa, hoặc Quỷ Mèo), bắt buộc phải gọi
+        handlePlayerDeathCleanup(deadPlayer) để trả toàn bộ bài còn trong Vương
+        miện (crownStash) và bất kỳ quả Bom nào trên tay người đó về lại
+        hostDeck rồi xào lên.
+      - Khi ZOMBIE_KITTEN hồi sinh 1 người chết, bắt buộc phải chèn thêm 1 quả
+        "BOMB" vào hostDeck.
+      - Đầu hàm executeDraw(), luôn gọi ensureDeckHasEnoughBombs() để nếu
+        hostDeck cạn về 0 lá hoặc tổng số bom = 0 khi vẫn còn >= 2 người sống
+        thì tự động sinh ra 1 quả "BOMB" phân định thắng thua.
+3.  Tách biệt hàm xào bài (shuffleArray vs shuffleDrawDeck):
+      - Khi xào bài trên tay người chơi (ví dụ bị Mù Bài hoặc xòe bài cho Đánh
+        Đôi), chỉ được gọi shuffleArray(hand). Tuyệt đối không gọi
+        shuffleDrawDeck() lên bài trên tay người chơi vì sẽ làm xóa mất trí nhớ
+        đỉnh bài của Bot (botMemory) và vị trí implodingFaceUpPos.
+4.  Chống tụt FPS trên Canvas (shadowBlur = 0 & dpr = 1):
+      - Trong vfx.js, tuyệt đối KHÔNG sử dụng ctx.shadowBlur bên trong vòng lặp
+        hạt/tia sét và không nhân devicePixelRatio quá cao cho Canvas toàn màn
+        hình. Mọi hiệu ứng phát sáng đều phải vẽ qua SPRITES đã nướng sẵn kết
+        hợp globalCompositeOperation = "lighter" để giữ vững 60FPS.
+5.  Giữ nguyên tính chất riêng biệt của từng hiệu ứng VFX và nền Casino Đỏ-Đen:
+      - Không bao giờ dùng chung một hiệu ứng nổ/chém cho các lá bài kỹ thuật
+        (Shuffle, See, Alter, Skip, Favor...). Mỗi lá bài phải chạy đúng kịch
+        bản riêng trong playCardUniqueFX. Giữ nguyên nền .casino-arena màu
+        đỏ-đen trầm ấm.
+6.  Bảo vệ chống Double-Click / Race Condition qua MQTT:
+      - Mọi thao tác bấm bài/nút xác nhận ở Client đều phải có khóa
+        localActionLockUntil và ẩn modal ngay lập tức. Ở phía Host
+        (handleClientCommand), luôn kiểm tra p.hand.indexOf(data.cardKey) !== -1
+        trước khi splice để tránh lỗi splice(-1, 1) xóa mất lá cuối cùng trên
+        tay người chơi khi mạng lag.
+7.  Tối ưu băng thông trong lúc đếm ngược NOPE (NOPE_TICK):
+      - Trong 5 giây đếm ngược nopeInterval, chỉ gửi gói tin nhẹ
+        broadcastNopeTick(timer) mỗi giây, không gọi syncState() gửi toàn bộ đối
+        tượng G mỗi giây gây nghẽn MQTT và giật DOM.
+8.  Chặn Bot chạy "Hồn Ma" sau khi chuyển lượt hoặc Restart:
+      - Trong hàm bất đồng bộ botTurnLogic(), sau khi await callLLMBrain(), luôn
+        phải kiểm tra lại if (G.matchEpoch !== capturedEpoch || G.currentTurn
+        !== capturedTurnId || !p.alive) trước khi cho Bot thực thi nước đi.
