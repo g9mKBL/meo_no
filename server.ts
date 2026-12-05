@@ -7,6 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { TournamentCoordinator, type BetMarket } from './tournament_coordinator.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -121,13 +122,203 @@ interface RoomRecord {
 interface SocketMeta {
   roomCode: string | null;
   token: string | null;
+  tournamentCode: string | null;
+  tournamentToken: string | null;
+  voiceScope: string | null;
+  voicePeerId: string | null;
   ip: string;
   isAlive: boolean;
   missedPongs: number;
 }
 
+interface VoicePeerRecord {
+  peerId: string;
+  token: string;
+  ws: WebSocket;
+  scope: string;
+  name: string;
+  avatar: string;
+  playerId: number | null;
+  canSpeak: boolean;
+  micOn: boolean;
+  speaking: boolean;
+}
+
 const rooms = new Map<string, RoomRecord>();
+const tournamentCoordinator = new TournamentCoordinator();
 const socketMetaMap = new WeakMap<WebSocket, SocketMeta>();
+const voiceScopes = new Map<string, Map<string, VoicePeerRecord>>();
+
+function getVoicePeerId(token: string): string {
+  return 'vp_' + crypto.createHash('sha256').update('meono_voice_v1:' + token).digest('hex').slice(0, 16);
+}
+
+function serializeVoicePeer(p: VoicePeerRecord) {
+  return {
+    peerId: p.peerId,
+    playerId: p.playerId,
+    name: p.name,
+    avatar: p.avatar,
+    canSpeak: p.canSpeak,
+    micOn: p.canSpeak ? p.micOn : false,
+    speaking: p.canSpeak && p.micOn ? p.speaking : false,
+  };
+}
+
+function resolveVoiceContext(meta: SocketMeta): {
+  scope: string;
+  peerId: string;
+  token: string;
+  name: string;
+  avatar: string;
+  playerId: number | null;
+  canSpeak: boolean;
+} | null {
+  if (meta.tournamentCode && meta.tournamentToken) {
+    const tRoom = tournamentCoordinator.getRoom(meta.tournamentCode);
+    if (!tRoom) return null;
+    const ctx = tournamentCoordinator.getVoiceContext(tRoom, meta.tournamentToken);
+    if (!ctx) return null;
+    return {
+      scope: `t:${tRoom.code}:${ctx.tableId}`,
+      peerId: getVoicePeerId(meta.tournamentToken),
+      token: meta.tournamentToken,
+      name: ctx.name,
+      avatar: ctx.avatar,
+      playerId: ctx.playerId,
+      canSpeak: ctx.canSpeak,
+    };
+  }
+  if (meta.roomCode && meta.token) {
+    const room = rooms.get(meta.roomCode);
+    if (!room) return null;
+    const client = room.clients.get(meta.token);
+    if (!client) return null;
+    const matched = room.gameStarted && room.gameState ? findPlayerInState(room.gameState, meta.token) : null;
+    const isSpectator = Boolean(room.gameStarted && room.gameState && !matched);
+    return {
+      scope: `r:${room.code}`,
+      peerId: getVoicePeerId(meta.token),
+      token: meta.token,
+      name: matched?.name || client.name || 'Người chơi',
+      avatar: matched?.avatar || client.avatar || '😺',
+      playerId: matched && typeof matched.id === 'number' ? matched.id : null,
+      canSpeak: !isSpectator,
+    };
+  }
+  return null;
+}
+
+function removeSocketFromVoice(ws: WebSocket, meta: SocketMeta) {
+  const oldScope = meta.voiceScope;
+  const oldPeerId = meta.voicePeerId;
+  meta.voiceScope = null;
+  meta.voicePeerId = null;
+  if (!oldScope || !oldPeerId) return;
+  const scopeMap = voiceScopes.get(oldScope);
+  if (!scopeMap) return;
+  const existing = scopeMap.get(oldPeerId);
+  if (!existing || existing.ws !== ws) return;
+  scopeMap.delete(oldPeerId);
+  for (const peer of scopeMap.values()) {
+    safeSend(peer.ws, {
+      type: 'VOICE_PEER_LEFT',
+      scope: oldScope,
+      peerId: oldPeerId,
+      playerId: existing.playerId,
+    });
+  }
+  if (scopeMap.size === 0) {
+    voiceScopes.delete(oldScope);
+  }
+}
+
+function syncSocketVoice(ws: WebSocket, meta: SocketMeta, explicitLeave = false) {
+  if (explicitLeave) {
+    removeSocketFromVoice(ws, meta);
+    safeSend(ws, { type: 'VOICE_PEERS', scope: null, myPeerId: null, myPlayerId: null, canSpeak: false, peers: [] });
+    return;
+  }
+  const ctx = resolveVoiceContext(meta);
+  if (!ctx) {
+    removeSocketFromVoice(ws, meta);
+    safeSend(ws, { type: 'VOICE_PEERS', scope: null, myPeerId: null, myPlayerId: null, canSpeak: false, peers: [] });
+    return;
+  }
+  if (meta.voiceScope && meta.voiceScope !== ctx.scope) {
+    removeSocketFromVoice(ws, meta);
+  }
+  let scopeMap = voiceScopes.get(ctx.scope);
+  if (!scopeMap) {
+    scopeMap = new Map();
+    voiceScopes.set(ctx.scope, scopeMap);
+  }
+  const prev = scopeMap.get(ctx.peerId);
+  const isNewJoin = !prev || prev.ws !== ws;
+  const changedMeta = !prev || prev.playerId !== ctx.playerId || prev.canSpeak !== ctx.canSpeak;
+
+  const record: VoicePeerRecord = {
+    peerId: ctx.peerId,
+    token: ctx.token,
+    ws,
+    scope: ctx.scope,
+    name: ctx.name,
+    avatar: ctx.avatar,
+    playerId: ctx.playerId,
+    canSpeak: ctx.canSpeak,
+    micOn: !isNewJoin && ctx.canSpeak && prev ? prev.micOn : false,
+    speaking: !isNewJoin && ctx.canSpeak && prev ? prev.speaking : false,
+  };
+  scopeMap.set(ctx.peerId, record);
+  meta.voiceScope = ctx.scope;
+  meta.voicePeerId = ctx.peerId;
+
+  const otherPeers = Array.from(scopeMap.values())
+    .filter((p) => p.peerId !== ctx.peerId && p.ws.readyState === WebSocket.OPEN)
+    .map(serializeVoicePeer);
+
+  safeSend(ws, {
+    type: 'VOICE_PEERS',
+    scope: ctx.scope,
+    myPeerId: ctx.peerId,
+    myPlayerId: ctx.playerId,
+    canSpeak: ctx.canSpeak,
+    peers: otherPeers,
+  });
+
+  if (isNewJoin || changedMeta) {
+    const serialized = serializeVoicePeer(record);
+    for (const peer of scopeMap.values()) {
+      if (peer.peerId === ctx.peerId) continue;
+      safeSend(peer.ws, {
+        type: isNewJoin ? 'VOICE_PEER_JOINED' : 'VOICE_PEER_STATE',
+        scope: ctx.scope,
+        peer: serialized,
+        ...serialized,
+      });
+    }
+  }
+}
+
+function pruneEndedTournamentVoiceScopes() {
+  for (const [scope, scopeMap] of voiceScopes.entries()) {
+    if (!scope.startsWith('t:')) continue;
+    const parts = scope.split(':');
+    const code = parts[1] || '';
+    const tRoom = tournamentCoordinator.getRoom(code);
+    if (!tRoom || (tRoom.phase !== 'GROUP_PLAY' && tRoom.phase !== 'FINALS_PLAY')) {
+      for (const peer of scopeMap.values()) {
+        const pMeta = socketMetaMap.get(peer.ws);
+        if (pMeta && pMeta.voiceScope === scope) {
+          pMeta.voiceScope = null;
+          pMeta.voicePeerId = null;
+        }
+        safeSend(peer.ws, { type: 'VOICE_PEERS', scope: null, myPeerId: null, myPlayerId: null, canSpeak: false, peers: [] });
+      }
+      voiceScopes.delete(scope);
+    }
+  }
+}
 
 // Sliding-window in-memory IP rate limiters (anti room-code brute force & API abuse)
 const rateLimitBuckets = {
@@ -788,17 +979,18 @@ async function createServer() {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     res.setHeader(
       'Content-Security-Policy',
       [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://accounts.google.com https://apis.google.com https://www.gstatic.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob: https:",
         "connect-src 'self' ws: wss: https:",
         "media-src 'self' data: blob:",
+        "frame-src 'self' https://accounts.google.com https://*.google.com https://*.firebaseapp.com",
         "object-src 'none'",
         "base-uri 'self'",
         "frame-ancestors 'self' https://*.google.com https://*.googleusercontent.com https://aistudio.google.com https://*.aistudio.google.com",
@@ -849,6 +1041,56 @@ async function createServer() {
       canRejoin,
       playerName: matchedPlayer?.name || null,
     });
+  });
+
+  app.get('/api/tournament/:code/status', (req, res) => {
+    const ip = getRequestIp(req);
+    if (!checkRateLimit(rateLimitBuckets.roomStatus, ip, 150, 60_000, true)) {
+      res.status(429).json({ exists: false, error: 'Too many requests' });
+      return;
+    }
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const room = tournamentCoordinator.getRoom(code);
+    if (!room) {
+      res.json({ exists: false });
+      return;
+    }
+    const token = String(req.query.token || '').trim();
+    const matched = token.length >= 12 ? room.participants.get(token) : null;
+    res.json({
+      exists: true,
+      code: room.code,
+      phase: room.phase,
+      currentRound: room.currentRound,
+      participantCount: Array.from(room.participants.values()).filter((p) => p.role === 'player').length,
+      canRejoin: !!matched,
+    });
+  });
+
+  app.get('/api/tournament/:code/export', (req, res) => {
+    const ip = getRequestIp(req);
+    if (!checkRateLimit(rateLimitBuckets.roomStatus, ip, 60, 60_000, true)) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const room = tournamentCoordinator.getRoom(code);
+    if (!room) {
+      res.status(404).json({ error: 'Không tìm thấy giải đấu' });
+      return;
+    }
+    const token = String(req.headers['x-tournament-token'] || '').trim();
+    const secret = String(req.headers['x-tournament-secret'] || '').trim();
+    const participant = token ? room.participants.get(token) : null;
+    if (!participant || !participant.sessionSecret || participant.sessionSecret !== secret) {
+      res.status(403).json({ error: 'Không có quyền xuất dữ liệu giải đấu này' });
+      return;
+    }
+    const fmt = String(req.query.format || 'json').toLowerCase() === 'csv' ? 'csv' : 'json';
+    const exported = tournamentCoordinator.exportTournamentData(room, fmt);
+    res.setHeader('Content-Type', exported.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${exported.filename}"`);
+    res.send(exported.body);
   });
 
   app.post('/api/bot-decision', async (req, res) => {
@@ -953,7 +1195,31 @@ async function createServer() {
     }
   });
 
+  const vanillaRootFiles = new Set([
+    '/style.css',
+    '/sound.js',
+    '/voice.js',
+    '/cards.js',
+    '/vfx.js',
+    '/ai.js',
+    '/game.js',
+    '/tournament.js',
+    '/firebase-applet-config.json',
+  ]);
+
   if (!isProd) {
+    app.get(Array.from(vanillaRootFiles), (req, res, next) => {
+      const filePath = path.join(__dirname, path.basename(req.path));
+      if (!fs.existsSync(filePath)) return next();
+      res.setHeader('Cache-Control', 'no-store');
+      res.type(
+        req.path.endsWith('.css')
+          ? 'text/css; charset=utf-8'
+          : (req.path.endsWith('.json') ? 'application/json; charset=utf-8' : 'application/javascript; charset=utf-8')
+      );
+      res.sendFile(filePath);
+    });
+
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false, watch: null },
@@ -962,8 +1228,16 @@ async function createServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, {
+      setHeaders: (res, servedPath) => {
+        const rel = path.relative(distDir, servedPath).replace(/\\/g, '/');
+        if (rel === 'index.html' || vanillaRootFiles.has('/' + rel)) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    }));
     app.get('/{*splat}', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
@@ -997,7 +1271,7 @@ async function createServer() {
   });
 
   wss.on('connection', (ws, req) => {
-    socketMetaMap.set(ws, { roomCode: null, token: null, ip: getRequestIp(req), isAlive: true, missedPongs: 0 });
+    socketMetaMap.set(ws, { roomCode: null, token: null, tournamentCode: null, tournamentToken: null, voiceScope: null, voicePeerId: null, ip: getRequestIp(req), isAlive: true, missedPongs: 0 });
 
     ws.on('pong', () => {
       const meta = socketMetaMap.get(ws);
@@ -1023,6 +1297,260 @@ async function createServer() {
 
       if (msg.type === 'PING') {
         safeSend(ws, { type: 'PONG', t: msg.t || Date.now() });
+        return;
+      }
+
+      // ==================== SAME-TABLE VOICE CHAT SIGNALING ====================
+      if (msg.type === 'VOICE_JOIN') {
+        syncSocketVoice(ws, meta, false);
+        return;
+      }
+      if (msg.type === 'VOICE_LEAVE') {
+        syncSocketVoice(ws, meta, true);
+        return;
+      }
+      if (msg.type === 'VOICE_STATE') {
+        if (!meta.voiceScope || !meta.voicePeerId) return;
+        const scopeMap = voiceScopes.get(meta.voiceScope);
+        const peer = scopeMap?.get(meta.voicePeerId);
+        if (!peer || peer.ws !== ws) return;
+        const ctx = resolveVoiceContext(meta);
+        if (!ctx || ctx.scope !== meta.voiceScope) {
+          syncSocketVoice(ws, meta, false);
+          return;
+        }
+        peer.canSpeak = ctx.canSpeak;
+        peer.playerId = ctx.playerId;
+        peer.micOn = peer.canSpeak ? Boolean(msg.micOn) : false;
+        peer.speaking = peer.canSpeak && peer.micOn ? Boolean(msg.speaking) : false;
+        const payload = serializeVoicePeer(peer);
+        for (const other of scopeMap!.values()) {
+          if (other.peerId === peer.peerId) continue;
+          safeSend(other.ws, {
+            type: 'VOICE_PEER_STATE',
+            scope: meta.voiceScope,
+            peer: payload,
+            ...payload,
+          });
+        }
+        return;
+      }
+      if (msg.type === 'VOICE_SIGNAL') {
+        if (!meta.voiceScope || !meta.voicePeerId) return;
+        const toPeerId = typeof msg.toPeerId === 'string' ? msg.toPeerId.trim() : '';
+        if (!toPeerId || toPeerId === meta.voicePeerId || !msg.signal || typeof msg.signal !== 'object') return;
+        const scopeMap = voiceScopes.get(meta.voiceScope);
+        if (!scopeMap) return;
+        const senderPeer = scopeMap.get(meta.voicePeerId);
+        const targetPeer = scopeMap.get(toPeerId);
+        if (!senderPeer || senderPeer.ws !== ws || !targetPeer || targetPeer.ws.readyState !== WebSocket.OPEN) return;
+        safeSend(targetPeer.ws, {
+          type: 'VOICE_SIGNAL',
+          scope: meta.voiceScope,
+          fromPeerId: meta.voicePeerId,
+          signal: msg.signal,
+        });
+        return;
+      }
+
+      // ==================== TOURNAMENT WS HANDLERS ====================
+      if (typeof msg.type === 'string' && msg.type.startsWith('TOURNAMENT_')) {
+        if (msg.type === 'TOURNAMENT_CREATE') {
+          const token = String(msg.token || '').trim().slice(0, 80);
+          if (!token || token.length < 12) {
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: 'Mã định danh không hợp lệ!' });
+            return;
+          }
+          const name = sanitizePlayerName(msg.name, 'Quản Trò');
+          const avatar = sanitizeAvatar(msg.avatar, '👑');
+          const role = msg.role === 'spectator' ? 'spectator' : 'player';
+          const customCode = typeof msg.customCode === 'string' ? msg.customCode : undefined;
+          const resCreate = tournamentCoordinator.createTournament({
+            token,
+            sessionSecret: typeof msg.sessionSecret === 'string' ? msg.sessionSecret.trim() : undefined,
+            name,
+            avatar,
+            role,
+            customCode,
+            ws,
+          });
+          if (!resCreate.ok || !resCreate.room) {
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: resCreate.reason || 'Không thể tạo giải đấu!' });
+            return;
+          }
+          const room = resCreate.room;
+          meta.tournamentCode = room.code;
+          meta.tournamentToken = token;
+          const me = room.participants.get(token)!;
+          safeSend(ws, {
+            type: 'TOURNAMENT_WELCOME',
+            code: room.code,
+            sessionSecret: me.sessionSecret,
+            tournament: tournamentCoordinator.buildSnapshotForViewer(room, token),
+          });
+          return;
+        }
+
+        if (msg.type === 'TOURNAMENT_JOIN') {
+          const code = String(msg.code || '').replace(/[\u0000-\u001F\u007F<>]/g, '').trim();
+          const token = String(msg.token || '').trim().slice(0, 80);
+          if (!code || !token || token.length < 12) {
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: 'Vui lòng nhập mã Giải Đấu hợp lệ!' });
+            return;
+          }
+          if (!checkRateLimit(rateLimitBuckets.joinFail, meta.ip, 15, 60_000, false)) {
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: 'Thao tác quá nhanh. Vui lòng chờ 1 phút!' });
+            return;
+          }
+          const resJoin = tournamentCoordinator.joinTournament({
+            code,
+            token,
+            sessionSecret: typeof msg.sessionSecret === 'string' ? msg.sessionSecret.trim() : undefined,
+            name: sanitizePlayerName(msg.name, 'Thí sinh'),
+            avatar: sanitizeAvatar(msg.avatar, '😺'),
+            role: msg.role === 'spectator' ? 'spectator' : 'player',
+            ws,
+          });
+          if (!resJoin.ok || !resJoin.room || !resJoin.participant) {
+            recordRateLimitHit(rateLimitBuckets.joinFail, meta.ip, 60_000);
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: resJoin.reason || 'Không thể tham gia giải đấu!' });
+            return;
+          }
+          meta.tournamentCode = resJoin.room.code;
+          meta.tournamentToken = token;
+          safeSend(ws, {
+            type: 'TOURNAMENT_WELCOME',
+            code: resJoin.room.code,
+            sessionSecret: resJoin.participant.sessionSecret,
+            tournament: tournamentCoordinator.buildSnapshotForViewer(resJoin.room, token),
+          });
+          tournamentCoordinator.syncViewerTableState(resJoin.room, token);
+          return;
+        }
+
+        if (!meta.tournamentCode || !meta.tournamentToken) return;
+        const tRoom = tournamentCoordinator.getRoom(meta.tournamentCode);
+        if (!tRoom) return;
+        const p = tRoom.participants.get(meta.tournamentToken);
+        if (!p) return;
+        tRoom.lastActivityAt = Date.now();
+
+        if (msg.type === 'TOURNAMENT_LEAVE') {
+          removeSocketFromVoice(ws, meta);
+          tournamentCoordinator.handleDisconnect(tRoom.code, meta.tournamentToken, true);
+          meta.tournamentCode = null;
+          meta.tournamentToken = null;
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_CONFIG' && msg.settings && typeof msg.settings === 'object') {
+          tournamentCoordinator.updateConfig(tRoom, meta.tournamentToken, msg.settings);
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_SWITCH_ROLE') {
+          tournamentCoordinator.switchMyRole(tRoom, meta.tournamentToken, msg.role === 'spectator' ? 'spectator' : 'player');
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_FILL_BOTS') {
+          const val = Number(msg.value) || 50;
+          const mode = msg.mode === 'add' ? 'add' : 'target';
+          if (!tournamentCoordinator.fillBots(tRoom, meta.tournamentToken, val, mode)) {
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: 'Không thể thêm Bot ở trạng thái hiện tại!' });
+          }
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_CLEAR_BOTS') {
+          tournamentCoordinator.clearBots(tRoom, meta.tournamentToken);
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_CLICKER_BATCH') {
+          tournamentCoordinator.recordWarmupClicks(tRoom, meta.tournamentToken, Number(msg.delta) || 0);
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_START') {
+          const r = tournamentCoordinator.startTournamentOrNextPhase(tRoom, meta.tournamentToken);
+          if (!r.ok && r.reason) {
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: r.reason });
+          }
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_ARRANGE_TABLES') {
+          const r = tournamentCoordinator.arrangeLobbyTables(tRoom, meta.tournamentToken, msg);
+          if (!r.ok && r.reason) {
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: r.reason });
+          }
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_PAUSE') {
+          tournamentCoordinator.setPaused(tRoom, meta.tournamentToken, !!msg.paused);
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_KICK') {
+          const targetToken = String(msg.targetToken || '');
+          if (tournamentCoordinator.kickOrMoveToSpectator(tRoom, meta.tournamentToken, targetToken)) {
+            const targetWs = tRoom.sockets.get(targetToken);
+            const targetMeta = targetWs ? socketMetaMap.get(targetWs) : null;
+            if (targetWs && targetMeta) {
+              syncSocketVoice(targetWs, targetMeta, false);
+            }
+          }
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_BROADCAST') {
+          tournamentCoordinator.sendBroadcastBanner(tRoom, meta.tournamentToken, String(msg.text || ''));
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_WATCH_TABLE') {
+          if (tournamentCoordinator.watchTable(tRoom, meta.tournamentToken, String(msg.tableId || ''))) {
+            syncSocketVoice(ws, meta, false);
+          }
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_WILDCARD_VOTE') {
+          tournamentCoordinator.castWildcardVote(tRoom, meta.tournamentToken, String(msg.candidateToken || ''));
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_WILDCARD_FINALIZE') {
+          tournamentCoordinator.finalizeWildcardNow(tRoom, meta.tournamentToken);
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_BET_PLACE') {
+          const resBet = tournamentCoordinator.placeBet(tRoom, meta.tournamentToken, {
+            market: String(msg.market || '') as BetMarket,
+            amount: Number(msg.amount) || 0,
+            targetToken: typeof msg.targetToken === 'string' ? msg.targetToken : undefined,
+            secondaryToken: typeof msg.secondaryToken === 'string' ? msg.secondaryToken : undefined,
+            choice: typeof msg.choice === 'string' ? msg.choice : undefined,
+          });
+          if (!resBet.ok && resBet.reason) {
+            safeSend(ws, { type: 'TOURNAMENT_ERROR', message: resBet.reason });
+          }
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_BET_CANCEL') {
+          tournamentCoordinator.cancelBet(tRoom, meta.tournamentToken, String(msg.betId || ''));
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_SPEC_CHAT') {
+          tournamentCoordinator.sendSpectatorChat(tRoom, meta.tournamentToken, String(msg.text || ''));
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_REMATCH') {
+          tournamentCoordinator.rematchTournament(tRoom, meta.tournamentToken);
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_TABLE_CMD' && msg.cmdObj && typeof msg.cmdObj === 'object') {
+          tournamentCoordinator.handleClientTableCommand(tRoom, meta.tournamentToken, msg.cmdObj);
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_TABLE_CHAT') {
+          tournamentCoordinator.sendTableChat(tRoom, meta.tournamentToken, String(msg.text || ''));
+          return;
+        }
+        if (msg.type === 'TOURNAMENT_EMOJI') {
+          const scope = msg.scope === 'lobby' ? 'lobby' : 'table';
+          tournamentCoordinator.broadcastEmoji(tRoom, meta.tournamentToken, String(msg.emoji || '😸'), scope);
+          return;
+        }
         return;
       }
 
@@ -1450,6 +1978,7 @@ async function createServer() {
       }
 
       if (msg.type === 'EXPLICIT_LEAVE') {
+        removeSocketFromVoice(ws, meta);
         const leaveCode = meta.roomCode;
         const leaveToken = meta.token;
         meta.roomCode = null;
@@ -1570,7 +2099,15 @@ async function createServer() {
 
     ws.on('close', () => {
       const meta = socketMetaMap.get(ws);
-      if (!meta || !meta.roomCode || !meta.token) return;
+      if (!meta) return;
+      removeSocketFromVoice(ws, meta);
+      if (meta.tournamentCode && meta.tournamentToken) {
+        const tRoom = tournamentCoordinator.getRoom(meta.tournamentCode);
+        if (tRoom && tRoom.sockets.get(meta.tournamentToken) === ws) {
+          tournamentCoordinator.handleDisconnect(meta.tournamentCode, meta.tournamentToken, false);
+        }
+      }
+      if (!meta.roomCode || !meta.token) return;
       const room = rooms.get(meta.roomCode);
       if (!room) return;
       const client = room.clients.get(meta.token);
@@ -1644,9 +2181,15 @@ async function createServer() {
     }
   }, 15000);
 
+  const tournamentTickInterval = setInterval(() => {
+    tournamentCoordinator.tickAll(Date.now());
+    pruneEndedTournamentVoiceScopes();
+  }, 200);
+
   httpServer.on('close', () => {
     clearInterval(nopeWatchdogInterval);
     clearInterval(heartbeatInterval);
+    clearInterval(tournamentTickInterval);
   });
 
   httpServer.listen(PORT, '0.0.0.0', () => {

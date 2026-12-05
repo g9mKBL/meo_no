@@ -12,7 +12,7 @@ function copyRootVanillaAssets(): Plugin {
     writeBundle(options) {
       const outDir = options.dir || path.resolve(__dirname, 'dist');
       const rootDir = __dirname;
-      const staticFiles = ['sound.js', 'cards.js', 'vfx.js', 'ai.js', 'game.js', 'style.css'];
+      const staticFiles = ['sound.js', 'voice.js', 'cards.js', 'vfx.js', 'ai.js', 'game.js', 'tournament.js', 'style.css', 'firebase-applet-config.json'];
 
       for (const file of staticFiles) {
         const srcPath = path.join(rootDir, file);

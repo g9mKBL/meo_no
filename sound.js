@@ -1,4 +1,4 @@
-// ==================== ENGINE ÂM THANH & JUKEBOX 7 SOUNDTRACKS MÈO NỔ ====================
+// ==================== ENGINE ÂM THANH & JUKEBOX 38 SOUNDTRACKS MÈO NỔ ====================
 const BGM_TRACKS = [
     {
         id: "cat_cafe_jazz",
@@ -125,13 +125,602 @@ const BGM_TRACKS = [
         ],
         bass: [123.47, 185.00, 146.83, 185.00, 110.00, 164.81, 138.59, 164.81, 98.00, 146.83, 123.47, 146.83, 92.50, 138.59, 116.54, 138.59],
         melody: [493.88, 587.33, 739.99, 659.25, 587.33, 554.37, 440.00, 0, 392.00, 493.88, 587.33, 493.88, 466.16, 554.37, 739.99, 659.25]
+    },
+    // ==================== 30 SOUNDTRACKS MỞ RỘNG ====================
+    {
+        id: "genshin_teyvat_dream_aria",
+        name: "Dream Aria (Teyvat Main Theme)",
+        tag: "Orchestral · 96 BPM",
+        stepMs: 312,
+        bassType: "sine",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "lofi",
+        chords: [
+            [261.63, 329.63, 392.00, 493.88], // Cmaj7
+            [196.00, 246.94, 293.66, 392.00], // G
+            [220.00, 261.63, 329.63, 440.00], // Am
+            [174.61, 220.00, 261.63, 349.23]  // F
+        ],
+        bass: [130.81, 0, 196.00, 0, 98.00, 0, 146.83, 0, 110.00, 0, 164.81, 0, 87.31, 0, 130.81, 196.00],
+        melody: [523.25, 587.33, 659.25, 783.99, 783.99, 659.25, 587.33, 0, 523.25, 659.25, 880.00, 783.99, 698.46, 659.25, 587.33, 523.25]
+    },
+    {
+        id: "genshin_mondstadt_hope",
+        name: "A New Day with Hope (Mondstadt)",
+        tag: "Symphonic · 108 BPM",
+        stepMs: 277,
+        bassType: "triangle",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "jazz",
+        chords: [
+            [293.66, 369.99, 440.00], // D
+            [220.00, 277.18, 329.63], // A
+            [246.94, 293.66, 369.99], // Bm
+            [196.00, 246.94, 293.66]  // G
+        ],
+        bass: [146.83, 220.00, 146.83, 0, 110.00, 164.81, 110.00, 0, 123.47, 185.00, 123.47, 0, 98.00, 146.83, 164.81, 110.00],
+        melody: [587.33, 659.25, 739.99, 880.00, 739.99, 659.25, 587.33, 0, 587.33, 739.99, 987.77, 880.00, 783.99, 739.99, 659.25, 587.33]
+    },
+    {
+        id: "genshin_dawn_winery",
+        name: "Dawn Winery Theme (Greensleeves)",
+        tag: "Acoustic · 102 BPM",
+        stepMs: 294,
+        bassType: "sine",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "lofi",
+        chords: [
+            [220.00, 261.63, 329.63], // Am
+            [196.00, 246.94, 293.66], // G
+            [174.61, 220.00, 261.63], // F
+            [164.81, 207.65, 246.94]  // E
+        ],
+        bass: [110.00, 164.81, 220.00, 0, 98.00, 146.83, 196.00, 0, 87.31, 130.81, 174.61, 0, 82.41, 123.47, 164.81, 0],
+        melody: [440.00, 523.25, 587.33, 659.25, 698.46, 659.25, 587.33, 493.88, 392.00, 440.00, 493.88, 523.25, 440.00, 440.00, 415.30, 440.00]
+    },
+    {
+        id: "genshin_bustling_mondstadt",
+        name: "Bustling Afternoon in Mondstadt",
+        tag: "Tavern Folk · 122 BPM",
+        stepMs: 245,
+        bassType: "triangle",
+        chordType: "triangle",
+        leadType: "triangle",
+        drums: "tavern",
+        chords: [
+            [349.23, 440.00, 523.25], // F
+            [261.63, 329.63, 392.00], // C
+            [293.66, 349.23, 440.00], // Dm
+            [233.08, 293.66, 349.23]  // Bb
+        ],
+        bass: [174.61, 130.81, 174.61, 130.81, 130.81, 98.00, 130.81, 196.00, 146.83, 110.00, 146.83, 110.00, 116.54, 174.61, 130.81, 174.61],
+        melody: [698.46, 587.33, 523.25, 587.33, 659.25, 523.25, 392.00, 0, 587.33, 659.25, 698.46, 880.00, 783.99, 698.46, 659.25, 523.25]
+    },
+    {
+        id: "genshin_boreal_wind",
+        name: "Symphony of Boreal Wind (Andrius)",
+        tag: "Boss Theme · 144 BPM",
+        stepMs: 208,
+        bassType: "sawtooth",
+        chordType: "sawtooth",
+        leadType: "square",
+        drums: "boss",
+        chords: [
+            [293.66, 349.23, 440.00], // Dm
+            [233.08, 293.66, 349.23], // Bb
+            [196.00, 233.08, 293.66], // Gm
+            [220.00, 277.18, 329.63]  // A
+        ],
+        bass: [146.83, 146.83, 220.00, 146.83, 116.54, 116.54, 174.61, 116.54, 98.00, 98.00, 146.83, 98.00, 110.00, 110.00, 138.59, 164.81],
+        melody: [587.33, 659.25, 698.46, 587.33, 880.00, 698.46, 659.25, 587.33, 466.16, 523.25, 587.33, 698.46, 659.25, 554.37, 440.00, 0]
+    },
+    {
+        id: "genshin_dvalin_nest",
+        name: "Stormterror's Lair (Dvalin's Nest)",
+        tag: "Ambient · 94 BPM",
+        stepMs: 318,
+        bassType: "sine",
+        chordType: "sine",
+        leadType: "sine",
+        drums: "lofi",
+        chords: [
+            [220.00, 261.63, 329.63], // Am
+            [174.61, 220.00, 261.63], // F
+            [261.63, 329.63, 392.00], // C
+            [196.00, 246.94, 293.66]  // G
+        ],
+        bass: [110.00, 0, 164.81, 0, 87.31, 0, 130.81, 0, 130.81, 0, 196.00, 0, 98.00, 0, 146.83, 0],
+        melody: [659.25, 0, 587.33, 523.25, 440.00, 0, 523.25, 587.33, 659.25, 0, 783.99, 659.25, 587.33, 0, 493.88, 0]
+    },
+    {
+        id: "genshin_bard_adventure",
+        name: "Bard's Adventure (Venti Theme)",
+        tag: "Celtic Folk · 132 BPM",
+        stepMs: 227,
+        bassType: "triangle",
+        chordType: "triangle",
+        leadType: "triangle",
+        drums: "tavern",
+        chords: [
+            [196.00, 246.94, 293.66], // G
+            [293.66, 369.99, 440.00], // D
+            [329.63, 392.00, 493.88], // Em
+            [261.63, 329.63, 392.00]  // C
+        ],
+        bass: [98.00, 146.83, 196.00, 146.83, 146.83, 220.00, 146.83, 110.00, 164.81, 196.00, 246.94, 196.00, 130.81, 164.81, 196.00, 146.83],
+        melody: [783.99, 739.99, 659.25, 587.33, 659.25, 739.99, 783.99, 0, 880.00, 783.99, 739.99, 659.25, 587.33, 659.25, 783.99, 0]
+    },
+    {
+        id: "genshin_knights_favonius",
+        name: "Knights of Favonius",
+        tag: "March · 126 BPM",
+        stepMs: 238,
+        bassType: "triangle",
+        chordType: "sawtooth",
+        leadType: "triangle",
+        drums: "arcade",
+        chords: [
+            [261.63, 329.63, 392.00], // C
+            [196.00, 246.94, 293.66], // G
+            [220.00, 261.63, 329.63], // Am
+            [174.61, 220.00, 261.63]  // F
+        ],
+        bass: [130.81, 130.81, 196.00, 130.81, 98.00, 98.00, 146.83, 98.00, 110.00, 110.00, 164.81, 110.00, 87.31, 130.81, 174.61, 196.00],
+        melody: [523.25, 0, 523.25, 659.25, 783.99, 0, 659.25, 783.99, 880.00, 783.99, 698.46, 659.25, 587.33, 659.25, 523.25, 0]
+    },
+    {
+        id: "genshin_liyue_harbor",
+        name: "Liyue Harbor (Main Theme)",
+        tag: "Oriental · 116 BPM",
+        stepMs: 258,
+        bassType: "triangle",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "jazz",
+        chords: [
+            [293.66, 369.99, 440.00], // D
+            [246.94, 293.66, 369.99], // Bm
+            [196.00, 246.94, 293.66], // G
+            [220.00, 277.18, 329.63]  // A
+        ],
+        bass: [146.83, 0, 220.00, 146.83, 123.47, 0, 185.00, 123.47, 98.00, 0, 146.83, 196.00, 110.00, 164.81, 220.00, 0],
+        melody: [587.33, 659.25, 739.99, 880.00, 987.77, 880.00, 739.99, 659.25, 587.33, 659.25, 739.99, 587.33, 659.25, 0, 587.33, 0]
+    },
+    {
+        id: "genshin_qingce_village",
+        name: "Peaceful Hike (Qingce Village)",
+        tag: "Serene · 92 BPM",
+        stepMs: 326,
+        bassType: "sine",
+        chordType: "sine",
+        leadType: "sine",
+        drums: "lofi",
+        chords: [
+            [261.63, 329.63, 392.00], // C
+            [220.00, 261.63, 329.63], // Am
+            [174.61, 220.00, 261.63], // F
+            [196.00, 246.94, 293.66]  // G
+        ],
+        bass: [130.81, 0, 196.00, 0, 110.00, 0, 164.81, 0, 87.31, 0, 130.81, 0, 98.00, 0, 146.83, 0],
+        melody: [659.25, 783.99, 880.00, 0, 783.99, 659.25, 587.33, 523.25, 440.00, 523.25, 659.25, 0, 587.33, 523.25, 587.33, 0]
+    },
+    {
+        id: "genshin_rex_incognito",
+        name: "Rex Incognito (Zhongli Theme)",
+        tag: "Trap Beat · 138 BPM",
+        stepMs: 217,
+        bassType: "sawtooth",
+        chordType: "sawtooth",
+        leadType: "sawtooth",
+        drums: "funk",
+        chords: [
+            [293.66, 349.23, 440.00], // Dm
+            [261.63, 329.63, 392.00], // C
+            [233.08, 293.66, 349.23], // Bb
+            [220.00, 277.18, 329.63]  // A
+        ],
+        bass: [146.83, 146.83, 0, 146.83, 130.81, 130.81, 0, 130.81, 116.54, 116.54, 146.83, 174.61, 110.00, 138.59, 164.81, 220.00],
+        melody: [587.33, 0, 587.33, 698.46, 659.25, 587.33, 523.25, 587.33, 466.16, 523.25, 587.33, 880.00, 783.99, 698.46, 659.25, 587.33]
+    },
+    {
+        id: "genshin_qilin_prance",
+        name: "Qilin's Prance (Ganyu Theme)",
+        tag: "Ethereal · 118 BPM",
+        stepMs: 254,
+        bassType: "triangle",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "jazz",
+        chords: [
+            [349.23, 440.00, 523.25], // F
+            [261.63, 329.63, 392.00], // C
+            [293.66, 349.23, 440.00], // Dm
+            [220.00, 261.63, 329.63]  // Am
+        ],
+        bass: [174.61, 220.00, 261.63, 0, 130.81, 164.81, 196.00, 0, 146.83, 174.61, 220.00, 0, 110.00, 130.81, 164.81, 196.00],
+        melody: [698.46, 880.00, 1046.50, 880.00, 783.99, 659.25, 523.25, 0, 587.33, 698.46, 880.00, 783.99, 659.25, 587.33, 523.25, 0]
+    },
+    {
+        id: "genshin_azhdaha_rage",
+        name: "Rage Beneath the Mountains (Azhdaha)",
+        tag: "Boss Theme · 152 BPM",
+        stepMs: 197,
+        bassType: "sawtooth",
+        chordType: "sawtooth",
+        leadType: "square",
+        drums: "boss",
+        chords: [
+            [164.81, 196.00, 246.94], // Em
+            [196.00, 246.94, 293.66], // G
+            [220.00, 261.63, 329.63], // Am
+            [185.00, 233.08, 277.18]  // F#
+        ],
+        bass: [82.41, 164.81, 82.41, 164.81, 98.00, 196.00, 98.00, 196.00, 110.00, 220.00, 110.00, 220.00, 92.50, 185.00, 123.47, 146.83],
+        melody: [659.25, 659.25, 783.99, 880.00, 987.77, 880.00, 783.99, 659.25, 880.00, 987.77, 1046.50, 987.77, 880.00, 783.99, 739.99, 659.25]
+    },
+    {
+        id: "genshin_rapid_wildfires",
+        name: "Rapid as Wildfires (Liyue Battle)",
+        tag: "Battle · 146 BPM",
+        stepMs: 205,
+        bassType: "square",
+        chordType: "sawtooth",
+        leadType: "sawtooth",
+        drums: "arcade",
+        chords: [
+            [220.00, 261.63, 329.63], // Am
+            [196.00, 246.94, 293.66], // G
+            [174.61, 220.00, 261.63], // F
+            [196.00, 246.94, 293.66]  // G
+        ],
+        bass: [110.00, 220.00, 110.00, 220.00, 98.00, 196.00, 98.00, 196.00, 87.31, 174.61, 87.31, 174.61, 98.00, 146.83, 196.00, 164.81],
+        melody: [880.00, 783.99, 659.25, 587.33, 659.25, 783.99, 880.00, 0, 698.46, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 880.00]
+    },
+    {
+        id: "genshin_hu_tao_let_ghosts",
+        name: "Let the Living Beware (Hu Tao Theme)",
+        tag: "Spooky Swing · 134 BPM",
+        stepMs: 223,
+        bassType: "triangle",
+        chordType: "triangle",
+        leadType: "square",
+        drums: "swing",
+        chords: [
+            [293.66, 349.23, 440.00], // Dm
+            [220.00, 277.18, 329.63], // A
+            [233.08, 293.66, 349.23], // Bb
+            [220.00, 277.18, 329.63]  // A
+        ],
+        bass: [146.83, 0, 220.00, 146.83, 110.00, 0, 164.81, 110.00, 116.54, 0, 174.61, 116.54, 110.00, 138.59, 164.81, 220.00],
+        melody: [587.33, 698.46, 587.33, 554.37, 587.33, 0, 880.00, 0, 698.46, 659.25, 587.33, 523.25, 554.37, 659.25, 880.00, 0]
+    },
+    {
+        id: "genshin_inazuma_theme",
+        name: "Inazuma Main Theme",
+        tag: "Traditional · 106 BPM",
+        stepMs: 283,
+        bassType: "triangle",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "jazz",
+        chords: [
+            [220.00, 261.63, 329.63], // Am
+            [174.61, 220.00, 261.63], // F
+            [146.83, 174.61, 220.00], // Dm
+            [164.81, 207.65, 246.94]  // E
+        ],
+        bass: [110.00, 0, 164.81, 220.00, 87.31, 0, 130.81, 174.61, 146.83, 0, 220.00, 146.83, 82.41, 123.47, 164.81, 207.65],
+        melody: [659.25, 698.46, 659.25, 523.25, 493.88, 440.00, 0, 523.25, 587.33, 659.25, 698.46, 880.00, 783.99, 698.46, 659.25, 0]
+    },
+    {
+        id: "genshin_hanachirusato",
+        name: "Hanachirusato (Sacred Sakura)",
+        tag: "Ambient · 88 BPM",
+        stepMs: 340,
+        bassType: "sine",
+        chordType: "sine",
+        leadType: "sine",
+        drums: "lofi",
+        chords: [
+            [293.66, 349.23, 440.00], // Dm
+            [233.08, 293.66, 349.23], // Bb
+            [261.63, 329.63, 392.00], // C
+            [220.00, 261.63, 329.63]  // Am
+        ],
+        bass: [146.83, 0, 220.00, 0, 116.54, 0, 174.61, 0, 130.81, 0, 196.00, 0, 110.00, 0, 164.81, 0],
+        melody: [880.00, 698.46, 659.25, 587.33, 523.25, 587.33, 698.46, 0, 783.99, 698.46, 659.25, 523.25, 587.33, 0, 440.00, 0]
+    },
+    {
+        id: "genshin_raiden_shogun",
+        name: "Termination of Desires (Raiden Shogun)",
+        tag: "Electro Boss · 148 BPM",
+        stepMs: 202,
+        bassType: "sawtooth",
+        chordType: "sawtooth",
+        leadType: "sawtooth",
+        drums: "boss",
+        chords: [
+            [164.81, 196.00, 246.94], // Em
+            [130.81, 164.81, 196.00], // C
+            [146.83, 185.00, 220.00], // D
+            [123.47, 155.56, 185.00]  // B
+        ],
+        bass: [82.41, 164.81, 164.81, 82.41, 130.81, 130.81, 196.00, 130.81, 146.83, 146.83, 220.00, 146.83, 123.47, 123.47, 155.56, 185.00],
+        melody: [659.25, 739.99, 783.99, 987.77, 783.99, 739.99, 659.25, 493.88, 523.25, 659.25, 783.99, 880.00, 739.99, 622.25, 493.88, 0]
+    },
+    {
+        id: "genshin_duel_in_the_mist",
+        name: "Duel in the Mist (Inazuma Battle)",
+        tag: "Battle · 144 BPM",
+        stepMs: 208,
+        bassType: "square",
+        chordType: "triangle",
+        leadType: "sawtooth",
+        drums: "arcade",
+        chords: [
+            [220.00, 261.63, 329.63], // Am
+            [174.61, 220.00, 261.63], // F
+            [196.00, 246.94, 293.66], // G
+            [164.81, 207.65, 246.94]  // E
+        ],
+        bass: [110.00, 110.00, 164.81, 220.00, 87.31, 87.31, 130.81, 174.61, 98.00, 98.00, 146.83, 196.00, 82.41, 123.47, 164.81, 207.65],
+        melody: [880.00, 932.33, 880.00, 698.46, 659.25, 698.46, 659.25, 523.25, 587.33, 659.25, 698.46, 783.99, 659.25, 523.25, 493.88, 440.00]
+    },
+    {
+        id: "genshin_signora_boss",
+        name: "Chrysalis Suspirii (La Signora)",
+        tag: "Boss Theme · 140 BPM",
+        stepMs: 214,
+        bassType: "sawtooth",
+        chordType: "sawtooth",
+        leadType: "square",
+        drums: "boss",
+        chords: [
+            [293.66, 349.23, 440.00], // Dm
+            [233.08, 293.66, 349.23], // Bb
+            [196.00, 233.08, 293.66], // Gm
+            [220.00, 277.18, 329.63]  // A
+        ],
+        bass: [146.83, 220.00, 146.83, 220.00, 116.54, 174.61, 116.54, 174.61, 98.00, 146.83, 98.00, 146.83, 110.00, 164.81, 138.59, 110.00],
+        melody: [880.00, 698.46, 587.33, 0, 932.33, 698.46, 587.33, 0, 783.99, 587.33, 466.16, 587.33, 659.25, 554.37, 440.00, 0]
+    },
+    {
+        id: "genshin_sumeru_theme",
+        name: "Sumeru Main Theme",
+        tag: "World Folk · 114 BPM",
+        stepMs: 263,
+        bassType: "triangle",
+        chordType: "triangle",
+        leadType: "sawtooth",
+        drums: "funk",
+        chords: [
+            [293.66, 369.99, 440.00], // D
+            [233.08, 293.66, 349.23], // Bb
+            [196.00, 233.08, 293.66], // Gm
+            [220.00, 277.18, 329.63]  // A
+        ],
+        bass: [146.83, 0, 220.00, 146.83, 116.54, 0, 174.61, 116.54, 98.00, 0, 146.83, 98.00, 110.00, 146.83, 164.81, 220.00],
+        melody: [587.33, 622.25, 739.99, 880.00, 783.99, 739.99, 622.25, 587.33, 587.33, 622.25, 739.99, 932.33, 880.00, 739.99, 622.25, 587.33]
+    },
+    {
+        id: "genshin_port_ormos",
+        name: "Hustle and Bustle of Ormos",
+        tag: "Groove · 128 BPM",
+        stepMs: 234,
+        bassType: "sawtooth",
+        chordType: "triangle",
+        leadType: "sawtooth",
+        drums: "funk",
+        chords: [
+            [220.00, 261.63, 329.63], // Am
+            [196.00, 246.94, 293.66], // G
+            [174.61, 220.00, 261.63], // F
+            [164.81, 207.65, 246.94]  // E
+        ],
+        bass: [110.00, 220.00, 164.81, 110.00, 98.00, 196.00, 146.83, 98.00, 87.31, 174.61, 130.81, 87.31, 82.41, 164.81, 123.47, 164.81],
+        melody: [440.00, 523.25, 659.25, 622.25, 587.33, 523.25, 493.88, 392.00, 440.00, 523.25, 698.46, 659.25, 622.25, 493.88, 415.30, 440.00]
+    },
+    {
+        id: "genshin_swirls_of_shamshir",
+        name: "Swirls of Shamshir (Sumeru Battle)",
+        tag: "Battle · 142 BPM",
+        stepMs: 211,
+        bassType: "sawtooth",
+        chordType: "sawtooth",
+        leadType: "square",
+        drums: "tavern",
+        chords: [
+            [164.81, 196.00, 246.94], // Em
+            [174.61, 220.00, 261.63], // F
+            [196.00, 233.08, 293.66], // Gm
+            [164.81, 196.00, 246.94]  // Em
+        ],
+        bass: [82.41, 164.81, 123.47, 164.81, 87.31, 174.61, 130.81, 174.61, 98.00, 196.00, 146.83, 196.00, 123.47, 116.54, 110.00, 98.00],
+        melody: [659.25, 698.46, 830.61, 987.77, 880.00, 830.61, 698.46, 659.25, 698.46, 783.99, 880.00, 783.99, 698.46, 659.25, 622.25, 659.25]
+    },
+    {
+        id: "genshin_nahida_surasthana",
+        name: "Surasthana Fantasia (Nahida Theme)",
+        tag: "Fantasy · 112 BPM",
+        stepMs: 267,
+        bassType: "sine",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "jazz",
+        chords: [
+            [261.63, 329.63, 392.00], // C
+            [196.00, 246.94, 293.66], // G
+            [220.00, 261.63, 329.63], // Am
+            [174.61, 220.00, 261.63]  // F
+        ],
+        bass: [130.81, 196.00, 261.63, 0, 98.00, 146.83, 196.00, 0, 110.00, 164.81, 220.00, 0, 87.31, 130.81, 174.61, 196.00],
+        melody: [783.99, 659.25, 1046.50, 783.99, 880.00, 783.99, 659.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 987.77, 880.00, 783.99, 0]
+    },
+    {
+        id: "genshin_polumnia_omnia",
+        name: "Polumnia Omnia (Scaramouche Boss)",
+        tag: "Boss Theme · 154 BPM",
+        stepMs: 194,
+        bassType: "sawtooth",
+        chordType: "sawtooth",
+        leadType: "square",
+        drums: "boss",
+        chords: [
+            [261.63, 311.13, 392.00], // Cm
+            [207.65, 261.63, 311.13], // Ab
+            [174.61, 207.65, 261.63], // Fm
+            [196.00, 246.94, 293.66]  // G
+        ],
+        bass: [130.81, 130.81, 196.00, 130.81, 103.83, 103.83, 155.56, 103.83, 87.31, 87.31, 130.81, 87.31, 98.00, 98.00, 123.47, 146.83],
+        melody: [523.25, 622.25, 783.99, 830.61, 783.99, 698.46, 622.25, 587.33, 523.25, 698.46, 830.61, 783.99, 739.99, 783.99, 987.77, 0]
+    },
+    {
+        id: "genshin_fontaine_theme",
+        name: "Fontaine Main Theme",
+        tag: "Waltz · 120 BPM",
+        stepMs: 250,
+        bassType: "triangle",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "jazz",
+        chords: [
+            [196.00, 233.08, 293.66], // Gm
+            [261.63, 311.13, 392.00], // Cm
+            [293.66, 369.99, 440.00], // D
+            [196.00, 233.08, 293.66]  // Gm
+        ],
+        bass: [98.00, 146.83, 196.00, 146.83, 130.81, 196.00, 261.63, 196.00, 146.83, 185.00, 220.00, 185.00, 98.00, 146.83, 196.00, 0],
+        melody: [587.33, 698.46, 783.99, 932.33, 880.00, 783.99, 698.46, 622.25, 587.33, 659.25, 739.99, 880.00, 783.99, 698.46, 587.33, 0]
+    },
+    {
+        id: "genshin_rondeau_fleurs",
+        name: "Rondeau des fleurs et des râpes",
+        tag: "Battle · 138 BPM",
+        stepMs: 217,
+        bassType: "triangle",
+        chordType: "triangle",
+        leadType: "sawtooth",
+        drums: "swing",
+        chords: [
+            [220.00, 261.63, 329.63], // Am
+            [146.83, 174.61, 220.00], // Dm
+            [164.81, 207.65, 246.94], // E
+            [220.00, 261.63, 329.63]  // Am
+        ],
+        bass: [110.00, 164.81, 130.81, 164.81, 146.83, 220.00, 174.61, 220.00, 82.41, 164.81, 123.47, 164.81, 110.00, 164.81, 220.00, 0],
+        melody: [659.25, 783.99, 880.00, 783.99, 698.46, 659.25, 587.33, 698.46, 659.25, 587.33, 523.25, 493.88, 440.00, 523.25, 659.25, 880.00]
+    },
+    {
+        id: "genshin_la_vaguelette",
+        name: "La vaguelette (Furina Song)",
+        tag: "Chanson · 100 BPM",
+        stepMs: 300,
+        bassType: "sine",
+        chordType: "sine",
+        leadType: "triangle",
+        drums: "lofi",
+        chords: [
+            [293.66, 349.23, 440.00], // Dm
+            [196.00, 233.08, 293.66], // Gm
+            [261.63, 329.63, 392.00], // C
+            [349.23, 440.00, 523.25]  // F
+        ],
+        bass: [146.83, 0, 220.00, 0, 98.00, 0, 146.83, 0, 130.81, 0, 196.00, 0, 174.61, 0, 130.81, 110.00],
+        melody: [587.33, 698.46, 880.00, 783.99, 698.46, 587.33, 659.25, 0, 523.25, 659.25, 783.99, 698.46, 659.25, 587.33, 698.46, 0]
+    },
+    {
+        id: "genshin_arlecchino_boss",
+        name: "Absolutio Absoluta (Arlecchino)",
+        tag: "Boss Theme · 150 BPM",
+        stepMs: 200,
+        bassType: "sawtooth",
+        chordType: "sawtooth",
+        leadType: "square",
+        drums: "boss",
+        chords: [
+            [246.94, 293.66, 369.99], // Bm
+            [196.00, 246.94, 293.66], // G
+            [164.81, 196.00, 246.94], // Em
+            [185.00, 233.08, 277.18]  // F#
+        ],
+        bass: [123.47, 123.47, 185.00, 123.47, 98.00, 98.00, 146.83, 98.00, 82.41, 82.41, 123.47, 82.41, 92.50, 92.50, 138.59, 185.00],
+        melody: [739.99, 659.25, 587.33, 493.88, 587.33, 659.25, 739.99, 0, 783.99, 739.99, 659.25, 587.33, 554.37, 659.25, 739.99, 0]
+    },
+    {
+        id: "genshin_natlan_theme",
+        name: "Natlan Main Theme (Anthem of the Savannah)",
+        tag: "Tribal · 136 BPM",
+        stepMs: 220,
+        bassType: "triangle",
+        chordType: "sawtooth",
+        leadType: "sawtooth",
+        drums: "tavern",
+        chords: [
+            [293.66, 369.99, 440.00], // D
+            [261.63, 329.63, 392.00], // C
+            [196.00, 246.94, 293.66], // G
+            [293.66, 369.99, 440.00]  // D
+        ],
+        bass: [146.83, 146.83, 220.00, 146.83, 130.81, 130.81, 196.00, 130.81, 98.00, 98.00, 146.83, 196.00, 146.83, 220.00, 146.83, 0],
+        melody: [587.33, 587.33, 739.99, 880.00, 783.99, 659.25, 523.25, 659.25, 783.99, 739.99, 659.25, 587.33, 739.99, 880.00, 587.33, 0]
     }
 ];
 
+// Nhạc nền đặc biệt dành riêng cho khoảnh khắc Vô Địch Chung Kết (không hiển thị trong menu chọn nhạc)
+const VICTORY_SPECIAL_TRACK = {
+    id: "duong_den_ngay_vinh_quang",
+    name: "Đường Đến Ngày Vinh Quang — Bức Tường",
+    tag: "Rock Vinh Danh · 124 BPM",
+    stepMs: 240,
+    bassType: "sawtooth",
+    chordType: "triangle",
+    leadType: "sawtooth",
+    drums: "arcade",
+    chords: [
+        [261.63, 329.63, 392.00],
+        [196.00, 246.94, 293.66],
+        [220.00, 261.63, 329.63],
+        [174.61, 220.00, 261.63],
+        [261.63, 329.63, 392.00],
+        [196.00, 246.94, 293.66],
+        [174.61, 220.00, 261.63],
+        [196.00, 246.94, 293.66]
+    ],
+    bass: [
+        130.81, 130.81, 196.00, 130.81,
+        98.00, 98.00, 146.83, 98.00,
+        110.00, 110.00, 164.81, 110.00,
+        87.31, 87.31, 130.81, 98.00,
+        130.81, 130.81, 196.00, 261.63,
+        98.00, 98.00, 146.83, 196.00,
+        87.31, 87.31, 130.81, 174.61,
+        98.00, 123.47, 146.83, 196.00
+    ],
+    melody: [
+        523.25, 659.25, 783.99, 783.99,
+        880.00, 783.99, 659.25, 587.33,
+        587.33, 659.25, 783.99, 659.25,
+        523.25, 587.33, 659.25, 0,
+        783.99, 880.00, 1046.50, 1046.50,
+        987.77, 880.00, 783.99, 659.25,
+        698.46, 783.99, 880.00, 783.99,
+        987.77, 1046.50, 1046.50, 0
+    ]
+};
+
 const SoundFX = {
     ctx: null,
+    bgmGainNode: null,
+    sfxGainNode: null,
     muted: false,
     bgmMuted: false,
+    bgmVolume: 0.8,
+    sfxVolume: 0.85,
+    prevBgmVolume: 0.8,
+    prevSfxVolume: 0.85,
     bgmInterval: null,
     bgmStep: 0,
     currentTrackIndex: 0,
@@ -139,26 +728,68 @@ const SoundFX = {
     barsOnCurrentTrack: 0,
     lastHoveredCard: null,
 
+    ensureMasterNodes() {
+        if (!this.ctx) return;
+        if (!this.bgmGainNode) {
+            this.bgmGainNode = this.ctx.createGain();
+            this.bgmGainNode.gain.setValueAtTime(this.bgmMuted ? 0 : this.bgmVolume, this.ctx.currentTime);
+            this.bgmGainNode.connect(this.ctx.destination);
+        }
+        if (!this.sfxGainNode) {
+            this.sfxGainNode = this.ctx.createGain();
+            this.sfxGainNode.gain.setValueAtTime(this.muted ? 0 : this.sfxVolume, this.ctx.currentTime);
+            this.sfxGainNode.connect(this.ctx.destination);
+        }
+    },
+
+    getBgmDest() {
+        this.ensureMasterNodes();
+        return this.bgmGainNode || this.ctx.destination;
+    },
+
+    getSfxDest() {
+        this.ensureMasterNodes();
+        return this.sfxGainNode || this.ctx.destination;
+    },
+
     init() {
         if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (AudioCtx) this.ctx = new AudioCtx();
         }
-        if (this.ctx && this.ctx.state === "suspended") {
-            this.ctx.resume();
+        if (this.ctx) {
+            this.ensureMasterNodes();
+            if (this.ctx.state === "suspended") {
+                this.ctx.resume();
+            }
         }
-        if (!this.bgmInterval && !this.bgmMuted) {
+        if (!this.bgmInterval && !this.bgmMuted && this.bgmVolume > 0) {
             this.startBGM();
         }
         this.syncTrackUI();
     },
 
     getCurrentTrack() {
+        if (this._isPlayingSpecialVictory) {
+            return VICTORY_SPECIAL_TRACK;
+        }
+        return BGM_TRACKS[this.currentTrackIndex % BGM_TRACKS.length] || BGM_TRACKS[0];
+    },
+
+    getMenuTrack() {
         return BGM_TRACKS[this.currentTrackIndex % BGM_TRACKS.length] || BGM_TRACKS[0];
     },
 
     selectTrack(indexOrId, forcePlay = true) {
         this.init();
+        this._isPlayingSpecialVictory = false;
+        this.clearVictoryFadeTimers();
+        if (this._victoryAudioEl && !this._victoryAudioEl.paused) {
+            try {
+                this._victoryAudioEl.pause();
+                this._victoryAudioEl.currentTime = 0;
+            } catch (_) {}
+        }
         let idx = 0;
         if (typeof indexOrId === "number") {
             idx = ((indexOrId % BGM_TRACKS.length) + BGM_TRACKS.length) % BGM_TRACKS.length;
@@ -199,27 +830,48 @@ const SoundFX = {
     },
 
     updateBGMButtonUI() {
-        const btn = document.getElementById("bgm-toggle-btn");
-        if (btn) {
-            const iconSvg = this.bgmMuted
+        const bgmPct = this.bgmMuted ? 0 : Math.round(this.bgmVolume * 100);
+        const sfxPct = this.muted ? 0 : Math.round(this.sfxVolume * 100);
+
+        const bgmSlider = document.getElementById("bgm-volume-slider");
+        if (bgmSlider && document.activeElement !== bgmSlider) {
+            bgmSlider.value = String(bgmPct);
+        }
+        const bgmVal = document.getElementById("bgm-volume-val");
+        if (bgmVal) bgmVal.textContent = `${bgmPct}%`;
+        const bgmIco = document.getElementById("bgm-mute-icon-btn");
+        if (bgmIco) {
+            bgmIco.innerHTML = bgmPct === 0
                 ? '<svg class="w-4 h-4 shrink-0"><use href="#ico-mute"/></svg>'
                 : '<svg class="w-4 h-4 shrink-0"><use href="#ico-speaker"/></svg>';
-            btn.innerHTML = `${iconSvg}<span>${this.bgmMuted ? "Nhạc nền: Tắt" : "Nhạc nền: Bật"}</span>`;
-            btn.className = this.bgmMuted
-                ? "hud-menu-item text-[#8a7f74]"
-                : "hud-menu-item text-[#14110f]";
+            bgmIco.classList.toggle("opacity-55", bgmPct === 0);
         }
+
+        const sfxSlider = document.getElementById("sfx-volume-slider");
+        if (sfxSlider && document.activeElement !== sfxSlider) {
+            sfxSlider.value = String(sfxPct);
+        }
+        const sfxVal = document.getElementById("sfx-volume-val");
+        if (sfxVal) sfxVal.textContent = `${sfxPct}%`;
+        const sfxIco = document.getElementById("sfx-mute-icon-btn");
+        if (sfxIco) {
+            sfxIco.innerHTML = sfxPct === 0
+                ? '<svg class="w-4 h-4 shrink-0"><use href="#ico-mute"/></svg>'
+                : '<svg class="w-4 h-4 shrink-0"><use href="#ico-speaker"/></svg>';
+            sfxIco.classList.toggle("opacity-55", sfxPct === 0);
+        }
+
         const quickBtn = document.getElementById("bgm-quick-mute-btn");
         if (quickBtn) {
-            quickBtn.innerHTML = this.bgmMuted
+            quickBtn.innerHTML = bgmPct === 0
                 ? '<svg class="w-5 h-5"><use href="#ico-mute"/></svg>'
                 : '<svg class="w-5 h-5"><use href="#ico-speaker"/></svg>';
-            quickBtn.classList.toggle("opacity-70", this.bgmMuted);
+            quickBtn.classList.toggle("opacity-70", bgmPct === 0);
         }
     },
 
     syncTrackUI() {
-        const track = this.getCurrentTrack();
+        const track = this.getMenuTrack();
         const lobbyName = document.getElementById("bgm-track-name-lobby");
         const fullTrackLabel = `${this.currentTrackIndex + 1}/${BGM_TRACKS.length} · ${track.name}`;
         if (lobbyName) {
@@ -268,29 +920,70 @@ const SoundFX = {
         }
     },
 
-    toggleMute() {
-        this.muted = !this.muted;
-        const btn = document.getElementById("sound-toggle-btn");
-        if (btn) {
-            const iconSvg = this.muted
-                ? '<svg class="w-4 h-4 shrink-0"><use href="#ico-mute"/></svg>'
-                : '<svg class="w-4 h-4 shrink-0"><use href="#ico-speaker"/></svg>';
-            btn.innerHTML = `${iconSvg}<span>${this.muted ? "Hiệu ứng âm: Tắt" : "Hiệu ứng âm: Bật"}</span>`;
-            btn.className = this.muted
-                ? "hud-menu-item text-[#8a7f74]"
-                : "hud-menu-item text-[#14110f]";
+    setBgmVolume(pct) {
+        const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+        const vol = clamped / 100;
+        if (vol > 0) {
+            this.prevBgmVolume = vol;
+            this.bgmVolume = vol;
+            this.bgmMuted = false;
+            this.init();
+            if (this._victoryAudioEl && this._isPlayingSpecialVictory) {
+                this._victoryAudioEl.volume = Math.max(0, Math.min(1, vol));
+                if (this._victoryAudioEl.paused) {
+                    this._victoryAudioEl.play().catch(() => {});
+                }
+            }
+        } else {
+            this.bgmMuted = true;
+            this.stopBGM();
         }
-        if (!this.muted) this.balatroPop(4);
+        if (this.bgmGainNode && this.ctx) {
+            this.bgmGainNode.gain.setTargetAtTime(this.bgmMuted ? 0 : this.bgmVolume, this.ctx.currentTime, 0.015);
+        }
+        if (this._victoryAudioEl) {
+            this._victoryAudioEl.volume = this.bgmMuted ? 0 : Math.max(0, Math.min(1, this.bgmVolume));
+        }
+        try { localStorage.setItem("meono_bgm_vol_v1", String(clamped)); } catch (_) {}
+        this.updateBGMButtonUI();
+    },
+
+    setSfxVolume(pct) {
+        const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+        const vol = clamped / 100;
+        if (vol > 0) {
+            this.prevSfxVolume = vol;
+            this.sfxVolume = vol;
+            this.muted = false;
+            this.init();
+        } else {
+            this.muted = true;
+        }
+        if (this.sfxGainNode && this.ctx) {
+            this.sfxGainNode.gain.setTargetAtTime(this.muted ? 0 : this.sfxVolume, this.ctx.currentTime, 0.015);
+        }
+        try { localStorage.setItem("meono_sfx_vol_v1", String(clamped)); } catch (_) {}
+        this.updateBGMButtonUI();
+    },
+
+    toggleMute() {
+        if (this.muted || this.sfxVolume <= 0) {
+            const restore = Math.max(10, Math.round((this.prevSfxVolume || 0.85) * 100));
+            this.setSfxVolume(restore);
+            this.balatroPop(4);
+        } else {
+            this.prevSfxVolume = this.sfxVolume;
+            this.setSfxVolume(0);
+        }
     },
 
     toggleBGM() {
-        this.init();
-        this.bgmMuted = !this.bgmMuted;
-        this.updateBGMButtonUI();
-        if (this.bgmMuted) {
-            this.stopBGM();
+        if (this.bgmMuted || this.bgmVolume <= 0) {
+            const restore = Math.max(10, Math.round((this.prevBgmVolume || 0.8) * 100));
+            this.setBgmVolume(restore);
         } else {
-            this.startBGM();
+            this.prevBgmVolume = this.bgmVolume;
+            this.setBgmVolume(0);
         }
     },
 
@@ -307,7 +1000,7 @@ const SoundFX = {
             g.gain.setValueAtTime(vol, now);
             g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
             osc.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(this.getBgmDest());
             osc.start(now);
             osc.stop(now + 0.15);
         } else if (kind === "snare" || kind === "hat") {
@@ -329,24 +1022,196 @@ const SoundFX = {
             g.gain.exponentialRampToValueAtTime(0.001, now + dur);
             src.connect(flt);
             flt.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(this.getBgmDest());
             src.start(now);
         }
     },
 
-    startBGM() {
-        if (this.bgmInterval) clearInterval(this.bgmInterval);
+    _victoryFadeTimers: [],
+    _victoryFadeInterval: null,
+    _victoryAudioEl: null,
+    _isPlayingSpecialVictory: false,
+
+    ensureVictoryAudioElement() {
+        if (!this._victoryAudioEl && typeof Audio !== "undefined") {
+            const audio = new Audio("/assets/aistudio/duong_den_ngay_vinh_quang.mp3");
+            audio.preload = "auto";
+            audio.loop = true;
+            this._victoryAudioEl = audio;
+        }
+        return this._victoryAudioEl;
+    },
+
+    clearVictoryFadeTimers() {
+        if (Array.isArray(this._victoryFadeTimers)) {
+            this._victoryFadeTimers.forEach((id) => clearTimeout(id));
+        }
+        this._victoryFadeTimers = [];
+        if (this._victoryFadeInterval) {
+            clearInterval(this._victoryFadeInterval);
+            this._victoryFadeInterval = null;
+        }
+    },
+
+    stopSpecialVictoryMusicAndResumeNormal() {
+        this.clearVictoryFadeTimers();
+        if (this._isPlayingSpecialVictory) {
+            this._isPlayingSpecialVictory = false;
+            if (this._victoryAudioEl && !this._victoryAudioEl.paused) {
+                try {
+                    this._victoryAudioEl.pause();
+                    this._victoryAudioEl.currentTime = 0;
+                } catch (_) {}
+            }
+            if (!this.bgmMuted && this.bgmVolume > 0) {
+                this.startBGM();
+            }
+        }
+    },
+
+    /**
+     * Exclusively played when winning the Finals:
+     * 1) Gradually fade current BGM volume down to 0 and completely stop old BGM
+     * 2) Activate special victory mode (_isPlayingSpecialVictory = true) without adding the song to the music menu
+     * 3) Gradually fade in the real MP3 "/assets/aistudio/duong_den_ngay_vinh_quang.mp3" from 0 to target volume
+     */
+    playFinalsVictoryTransition(fadeToBlackMs = 5000) {
+        this.clearVictoryFadeTimers();
+        this.init();
+        if (this.ctx) {
+            this.ensureMasterNodes();
+            if (this.ctx.state === "suspended") {
+                this.ctx.resume().catch(() => {});
+            }
+        }
+
+        const targetVol = this.bgmMuted
+            ? Math.max(0.55, this.prevBgmVolume || 0.8)
+            : Math.max(0.35, this.bgmVolume || 0.8);
+        const fadeOutMs = Math.max(1200, Math.round(fadeToBlackMs * 0.42));
+        const fadeInMs = Math.max(2200, Math.round(fadeToBlackMs * 0.68));
+
+        // 1. Fade out any currently playing BGM (WebAudio synth or previous audio) to 0
+        if (this.bgmGainNode && this.ctx) {
+            const now = this.ctx.currentTime;
+            const startGain = Math.max(0.001, this.bgmMuted ? 0.001 : (this.bgmVolume || 0.5));
+            this.bgmGainNode.gain.cancelScheduledValues(now);
+            this.bgmGainNode.gain.setValueAtTime(startGain, now);
+            this.bgmGainNode.gain.linearRampToValueAtTime(0.0001, now + fadeOutMs / 1000);
+        }
+        if (this._victoryAudioEl && !this._victoryAudioEl.paused) {
+            this._victoryAudioEl.pause();
+        }
+
+        // Stop old synth loop as soon as fade-out finishes
+        const stopOldTimer = setTimeout(() => {
+            if (this.bgmInterval) {
+                clearInterval(this.bgmInterval);
+                this.bgmInterval = null;
+            }
+        }, Math.max(200, fadeOutMs - 100));
+        this._victoryFadeTimers.push(stopOldTimer);
+
+        // 2. Activate special Finals victory song and fade it in smoothly
+        const switchTimer = setTimeout(() => {
+            if (this.bgmInterval) {
+                clearInterval(this.bgmInterval);
+                this.bgmInterval = null;
+            }
+            this._isPlayingSpecialVictory = true;
+            this.bgmStep = 0;
+            this.barsOnCurrentTrack = 0;
+            this.bgmMuted = false;
+            this.bgmVolume = targetVol;
+            this.updateBGMButtonUI();
+
+            const audio = this.ensureVictoryAudioElement();
+            if (audio) {
+                try {
+                    audio.currentTime = 0;
+                    audio.volume = 0.01;
+                    const playPromise = audio.play();
+                    const steps = 28;
+                    const stepTime = Math.max(50, Math.floor(fadeInMs / steps));
+                    let curStep = 0;
+                    if (this._victoryFadeInterval) clearInterval(this._victoryFadeInterval);
+                    this._victoryFadeInterval = setInterval(() => {
+                        curStep += 1;
+                        const progress = Math.min(1, curStep / steps);
+                        const desired = this.bgmMuted ? 0 : Math.max(0, Math.min(1, (this.bgmVolume || targetVol) * progress));
+                        audio.volume = desired;
+                        if (curStep >= steps) {
+                            clearInterval(this._victoryFadeInterval);
+                            this._victoryFadeInterval = null;
+                        }
+                    }, stepTime);
+
+                    if (playPromise && typeof playPromise.catch === "function") {
+                        playPromise.catch(() => {
+                            this._startSynthLoopForCurrentTrack(targetVol, fadeInMs);
+                        });
+                    }
+                    return;
+                } catch (_) {}
+            }
+
+            this._startSynthLoopForCurrentTrack(targetVol, fadeInMs);
+        }, fadeOutMs);
+
+        this._victoryFadeTimers.push(switchTimer);
+    },
+
+    _startSynthLoopForCurrentTrack(targetVol, fadeInMs = 1500) {
+        if (this.bgmGainNode && this.ctx) {
+            const tNow = this.ctx.currentTime;
+            this.bgmGainNode.gain.cancelScheduledValues(tNow);
+            this.bgmGainNode.gain.setValueAtTime(0.0001, tNow);
+            this.bgmGainNode.gain.linearRampToValueAtTime(targetVol, tNow + fadeInMs / 1000);
+        }
+        this.startBGM(true);
+    },
+
+    startBGM(forceSynthFallback = false) {
+        if (this.bgmInterval) {
+            clearInterval(this.bgmInterval);
+            this.bgmInterval = null;
+        }
         const track = this.getCurrentTrack();
+
+        // Use real uploaded MP3 when in special Finals victory mode
+        if (!forceSynthFallback && this._isPlayingSpecialVictory) {
+            const audio = this.ensureVictoryAudioElement();
+            if (audio) {
+                audio.volume = this.bgmMuted ? 0 : Math.max(0, Math.min(1, this.bgmVolume));
+                if (!this.bgmMuted) {
+                    const p = audio.play();
+                    if (p && typeof p.catch === "function") {
+                        p.catch(() => this.startBGM(true));
+                    }
+                }
+                return;
+            }
+        } else if (this._victoryAudioEl && !this._victoryAudioEl.paused) {
+            try {
+                this._victoryAudioEl.pause();
+                this._victoryAudioEl.currentTime = 0;
+            } catch (_) {}
+        }
+
+        if (this.bgmGainNode && this.ctx) {
+            this.bgmGainNode.gain.setTargetAtTime(this.bgmMuted ? 0 : this.bgmVolume, this.ctx.currentTime, 0.02);
+        }
 
         this.bgmInterval = setInterval(() => {
             if (this.bgmMuted || !this.ctx || this.ctx.state !== "running") return;
             const activeTrack = this.getCurrentTrack();
             const now = this.ctx.currentTime;
-            const step = this.bgmStep % 16;
+            const seqLen = (activeTrack.melody && activeTrack.melody.length) ? activeTrack.melody.length : 16;
+            const step = this.bgmStep % seqLen;
             const bar = Math.floor(step / 4) % activeTrack.chords.length;
 
             // 1. Chord Comping
-            const playChord = (step % 4 === 0) || (activeTrack.drums === "swing" && step % 4 === 2) || (activeTrack.drums === "funk" && step % 4 === 3);
+            const playChord = (step % 4 === 0) || (activeTrack.drums === "swing" && step % 4 === 2) || (activeTrack.drums === "funk" && step % 4 === 3) || (activeTrack.id === "duong_den_ngay_vinh_quang" && step % 2 === 0);
             if (playChord) {
                 const chordNotes = activeTrack.chords[bar];
                 chordNotes.forEach((freq) => {
@@ -363,14 +1228,14 @@ const SoundFX = {
                     g.gain.exponentialRampToValueAtTime(0.0006, now + (activeTrack.stepMs / 1000) * 1.45);
                     osc.connect(flt);
                     flt.connect(g);
-                    g.connect(this.ctx.destination);
+                    g.connect(this.getBgmDest());
                     osc.start(now);
                     osc.stop(now + (activeTrack.stepMs / 1000) * 1.5);
                 });
             }
 
             // 2. Bassline
-            const bFreq = activeTrack.bass[step];
+            const bFreq = activeTrack.bass[step % activeTrack.bass.length];
             if (bFreq > 0) {
                 const bOsc = this.ctx.createOscillator();
                 const bFlt = this.ctx.createBiquadFilter();
@@ -384,7 +1249,7 @@ const SoundFX = {
                 bGain.gain.exponentialRampToValueAtTime(0.001, now + (activeTrack.stepMs / 1000) * 0.92);
                 bOsc.connect(bFlt);
                 bFlt.connect(bGain);
-                bGain.connect(this.ctx.destination);
+                bGain.connect(this.getBgmDest());
                 bOsc.start(now);
                 bOsc.stop(now + (activeTrack.stepMs / 1000) * 0.96);
             }
@@ -392,8 +1257,8 @@ const SoundFX = {
             // 3. Lead Melody with subtle octave variation every alternate phrase
             const mFreq = activeTrack.melody[step];
             if (mFreq > 0) {
-                const phrase = Math.floor(this.bgmStep / 16) % 4;
-                const pitchMult = (phrase === 3 && step % 4 === 2) ? 1.5 : 1.0;
+                const phrase = Math.floor(this.bgmStep / seqLen) % 4;
+                const pitchMult = (activeTrack.id !== "duong_den_ngay_vinh_quang" && phrase === 3 && step % 4 === 2) ? 1.5 : 1.0;
                 const mOsc = this.ctx.createOscillator();
                 const mFlt = this.ctx.createBiquadFilter();
                 const mGain = this.ctx.createGain();
@@ -401,20 +1266,20 @@ const SoundFX = {
                 mOsc.frequency.setValueAtTime(mFreq * pitchMult, now);
                 mFlt.type = "lowpass";
                 mFlt.frequency.setValueAtTime(activeTrack.leadType === "square" || activeTrack.leadType === "sawtooth" ? 1600 : 2800, now);
-                const mVol = activeTrack.leadType === "square" || activeTrack.leadType === "sawtooth" ? 0.017 : 0.026;
+                const mVol = activeTrack.leadType === "square" || activeTrack.leadType === "sawtooth" ? 0.019 : 0.026;
                 mGain.gain.setValueAtTime(0.001, now);
                 mGain.gain.linearRampToValueAtTime(mVol, now + 0.012);
-                mGain.gain.exponentialRampToValueAtTime(0.0008, now + (activeTrack.stepMs / 1000) * 0.85);
+                mGain.gain.exponentialRampToValueAtTime(0.0008, now + (activeTrack.stepMs / 1000) * 0.88);
                 mOsc.connect(mFlt);
                 mFlt.connect(mGain);
-                mGain.connect(this.ctx.destination);
+                mGain.connect(this.getBgmDest());
                 mOsc.start(now);
-                mOsc.stop(now + (activeTrack.stepMs / 1000) * 0.9);
+                mOsc.stop(now + (activeTrack.stepMs / 1000) * 0.92);
             }
 
             // 4. Drum Pattern per Genre
             const dStyle = activeTrack.drums;
-            if (step % 4 === 0 || (dStyle === "boss" && step % 2 === 0) || (dStyle === "funk" && step === 10)) {
+            if (step % 4 === 0 || (dStyle === "boss" && step % 2 === 0) || (dStyle === "funk" && step % 16 === 10)) {
                 this._playDrumHit("kick", now, dStyle);
             }
             if (step % 4 === 2 || (dStyle === "tavern" && step % 4 === 3)) {
@@ -425,7 +1290,7 @@ const SoundFX = {
             }
 
             this.bgmStep++;
-            if (this.bgmStep % 16 === 0) {
+            if (this.bgmStep % seqLen === 0) {
                 this.barsOnCurrentTrack++;
                 // Auto-rotate to next track every 12 phrases (~40-50s) when Auto-Shuffle is ON
                 if (this.autoShuffleTracks && this.barsOnCurrentTrack >= 12) {
@@ -441,9 +1306,15 @@ const SoundFX = {
     },
 
     stopBGM() {
+        this.clearVictoryFadeTimers();
         if (this.bgmInterval) {
             clearInterval(this.bgmInterval);
             this.bgmInterval = null;
+        }
+        if (this._victoryAudioEl && !this._victoryAudioEl.paused) {
+            try {
+                this._victoryAudioEl.pause();
+            } catch (_) {}
         }
     },
 
@@ -465,7 +1336,7 @@ const SoundFX = {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.getSfxDest());
         osc.start(now);
         osc.stop(now + 0.05);
     },
@@ -485,7 +1356,7 @@ const SoundFX = {
         subGain.gain.setValueAtTime(0.75, now);
         subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
         sub.connect(subGain);
-        subGain.connect(this.ctx.destination);
+        subGain.connect(this.getSfxDest());
         sub.start(now);
         sub.stop(now + 0.55);
 
@@ -509,7 +1380,7 @@ const SoundFX = {
 
         noise.connect(filter);
         filter.connect(nGain);
-        nGain.connect(this.ctx.destination);
+        nGain.connect(this.getSfxDest());
         noise.start(now);
     },
 
@@ -527,7 +1398,7 @@ const SoundFX = {
         g.gain.setValueAtTime(0.22, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
         osc.connect(g);
-        g.connect(this.ctx.destination);
+        g.connect(this.getSfxDest());
         osc.start(now);
         osc.stop(now + 0.14);
     },
@@ -546,7 +1417,7 @@ const SoundFX = {
             g.gain.setValueAtTime(0.16, now + idx * 0.04);
             g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
             osc.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(this.getSfxDest());
             osc.start(now + idx * 0.04);
             osc.stop(now + 0.38);
         });
@@ -594,7 +1465,7 @@ const SoundFX = {
 
         osc1.connect(gain);
         osc2.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.getSfxDest());
 
         osc1.start(now);
         osc2.start(now);
@@ -629,7 +1500,7 @@ const SoundFX = {
 
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.getSfxDest());
         noise.start(now);
     },
 
@@ -647,7 +1518,7 @@ const SoundFX = {
         bassGain.gain.setValueAtTime(0.42, now);
         bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
         bass.connect(bassGain);
-        bassGain.connect(this.ctx.destination);
+        bassGain.connect(this.getSfxDest());
         bass.start(now);
         bass.stop(now + 0.65);
 
@@ -660,7 +1531,7 @@ const SoundFX = {
             g.gain.linearRampToValueAtTime(0.11, now + 0.04);
             g.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
             osc.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(this.getSfxDest());
             osc.start(now);
             osc.stop(now + 0.7);
         });
@@ -684,7 +1555,7 @@ const SoundFX = {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.getSfxDest());
         osc.start(now);
         osc.stop(now + 0.24);
     },
@@ -727,7 +1598,7 @@ const SoundFX = {
 
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.getSfxDest());
         noise.start(now);
     },
 
@@ -745,7 +1616,7 @@ const SoundFX = {
             g.gain.setValueAtTime(idx === 0 ? 0.55 : 0.38, now + offset);
             g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
             osc.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(this.getSfxDest());
             osc.start(now + offset);
             osc.stop(now + offset + 0.19);
         });
@@ -772,7 +1643,7 @@ const SoundFX = {
             g.gain.setValueAtTime(0.18, now + idx * 0.065);
             g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.38);
             osc.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(this.getSfxDest());
             osc.start(now + idx * 0.065);
             osc.stop(now + idx * 0.065 + 0.4);
         });
@@ -792,7 +1663,7 @@ const SoundFX = {
         g.gain.setValueAtTime(0.22, now);
         g.gain.exponentialRampToValueAtTime(0.005, now + 0.7);
         osc.connect(g);
-        g.connect(this.ctx.destination);
+        g.connect(this.getSfxDest());
         osc.start(now);
         osc.stop(now + 0.72);
     },
@@ -811,7 +1682,7 @@ const SoundFX = {
         ringGain.gain.setValueAtTime(0.11, now);
         ringGain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
         ringOsc.connect(ringGain);
-        ringGain.connect(this.ctx.destination);
+        ringGain.connect(this.getSfxDest());
         ringOsc.start(now);
         ringOsc.stop(now + 0.98);
 
@@ -823,7 +1694,7 @@ const SoundFX = {
         subGain.gain.setValueAtTime(0.65, now);
         subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
         subOsc.connect(subGain);
-        subGain.connect(this.ctx.destination);
+        subGain.connect(this.getSfxDest());
         subOsc.start(now);
         subOsc.stop(now + 1.18);
     },
@@ -851,7 +1722,7 @@ const SoundFX = {
 
         osc.connect(filter);
         filter.connect(g);
-        g.connect(this.ctx.destination);
+        g.connect(this.getSfxDest());
         osc.start(now);
         osc.stop(now + 0.28);
 
@@ -863,7 +1734,7 @@ const SoundFX = {
         subG.gain.setValueAtTime(0.55, now);
         subG.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
         sub.connect(subG);
-        subG.connect(this.ctx.destination);
+        subG.connect(this.getSfxDest());
         sub.start(now);
         sub.stop(now + 0.34);
     },
@@ -882,7 +1753,7 @@ const SoundFX = {
             g.gain.setValueAtTime(0.09, now + idx * 0.08);
             g.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
             osc.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(this.getSfxDest());
             osc.start(now + idx * 0.08);
             osc.stop(now + 1.08);
         });
@@ -903,7 +1774,7 @@ const SoundFX = {
         g.gain.setValueAtTime(isLocked ? 0.25 : 0.16, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + (isLocked ? 0.26 : 0.18));
         osc.connect(g);
-        g.connect(this.ctx.destination);
+        g.connect(this.getSfxDest());
         osc.start(now);
         osc.stop(now + (isLocked ? 0.28 : 0.2));
     },
@@ -921,7 +1792,7 @@ const SoundFX = {
             g.gain.setValueAtTime(0.14, now + idx * 0.055);
             g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.55);
             osc.connect(g);
-            g.connect(this.ctx.destination);
+            g.connect(this.getSfxDest());
             osc.start(now + idx * 0.055);
             osc.stop(now + idx * 0.055 + 0.58);
         });
@@ -951,7 +1822,7 @@ const SoundFX = {
         g.gain.exponentialRampToValueAtTime(0.01, now + dur);
         noise.connect(filter);
         filter.connect(g);
-        g.connect(this.ctx.destination);
+        g.connect(this.getSfxDest());
         noise.start(now);
     },
 
@@ -968,7 +1839,7 @@ const SoundFX = {
         g.gain.setValueAtTime(0.26, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
         osc.connect(g);
-        g.connect(this.ctx.destination);
+        g.connect(this.getSfxDest());
         osc.start(now);
         osc.stop(now + 0.32);
     },
@@ -1000,6 +1871,28 @@ window.addEventListener("DOMContentLoaded", () => {
         if (savedId) {
             const idx = BGM_TRACKS.findIndex(t => t.id === savedId);
             if (idx >= 0) SoundFX.currentTrackIndex = idx;
+        }
+        const savedBgmVol = localStorage.getItem("meono_bgm_vol_v1");
+        if (savedBgmVol !== null) {
+            const v = Math.max(0, Math.min(100, Number(savedBgmVol)));
+            if (!Number.isNaN(v)) {
+                SoundFX.bgmMuted = v <= 0;
+                if (v > 0) {
+                    SoundFX.bgmVolume = v / 100;
+                    SoundFX.prevBgmVolume = SoundFX.bgmVolume;
+                }
+            }
+        }
+        const savedSfxVol = localStorage.getItem("meono_sfx_vol_v1");
+        if (savedSfxVol !== null) {
+            const v = Math.max(0, Math.min(100, Number(savedSfxVol)));
+            if (!Number.isNaN(v)) {
+                SoundFX.muted = v <= 0;
+                if (v > 0) {
+                    SoundFX.sfxVolume = v / 100;
+                    SoundFX.prevSfxVolume = SoundFX.sfxVolume;
+                }
+            }
         }
     } catch (e) {}
     SoundFX.syncTrackUI();

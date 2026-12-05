@@ -9,7 +9,7 @@
     "start": "node server.ts",
     "preview": "vite preview --port=3000 --host=0.0.0.0",
     "clean": "rm -rf dist",
-    "lint": "node --check sound.js && node --check cards.js && node --check vfx.js && node --check ai.js && node --check game.js && tsc --noEmit"
+    "lint": "node --check sound.js && node --check voice.js && node --check cards.js && node --check vfx.js && node --check ai.js && node --check game.js && node --check tournament.js && tsc --noEmit"
   },
   "dependencies": {
     "@google/genai": "^3.4.0",
@@ -17,6 +17,7 @@
     "@types/ws": "^8.18.2",
     "dotenv": "^17.2.3",
     "express": "^5.3.0",
+    "puppeteer": "^26.0.0",
     "tsx": "^4.23.15",
     "ws": "^8.23.0"
   },

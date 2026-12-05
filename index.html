@@ -28,7 +28,7 @@
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.0/pixi.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=20261203v28">
+    <link rel="stylesheet" href="style.css?v=20261204v10">
 </head>
 <body class="overflow-hidden select-none text-[#1b140f] tavern-wood-bg" id="main-body">
 
@@ -216,9 +216,6 @@
                 </div>
 
                 <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-                    <span id="host-status-text" class="text-xs sm:text-sm font-extrabold text-[#ffd266]">Chế độ Offline / Tự luyện</span>
-                    <span class="text-[#fff8ea]/40 font-bold" aria-hidden="true">·</span>
-                    <span id="deck-size-badge" class="font-mono text-xs sm:text-sm font-extrabold text-[#fff8ea]">~70 lá</span>
                     <button type="button" onclick="toggleLobbyFullscreen()" class="btn-2d btn-2d-dark px-3 py-1.5 text-xs sm:text-sm hidden sm:inline-flex" title="Toàn màn hình">
                         ⛶ Phóng to
                     </button>
@@ -267,7 +264,6 @@
                     <div class="flex flex-col gap-3">
                         <div class="flex items-center justify-between gap-2">
                             <h2 class="font-display text-base font-extrabold text-[#1b140f]">🪪 Thẻ Bài Thủ</h2>
-                            <span id="name-reminder-pill" class="hidden text-xs text-[#fffaf0] bg-[#d14031] border-2 border-[#1b140f] px-2 py-0.5 rounded-md font-extrabold">Nhập tên nhé!</span>
                         </div>
 
                         <div class="flex items-center gap-3">
@@ -309,7 +305,24 @@
                                 <button id="btn-leave-lobby" type="button" onclick="leaveLobby()" class="btn-2d btn-2d-crimson flex-1 py-2 text-xs sm:text-sm">🚪 Rời Phòng</button>
                             </div>
                         </div>
+
+                        <div class="flex items-center justify-between gap-2 bg-[#fff9e8] border-2 border-[#1b140f] rounded-xl px-3 py-2">
+                            <label class="flex items-center gap-2 cursor-pointer select-none min-w-0">
+                                <input id="lobby-turn-timer-toggle" type="checkbox" onchange="onLobbyTurnTimerToggle(this.checked)" class="w-4 h-4 accent-[#d14031] shrink-0">
+                                <span class="font-display text-xs sm:text-sm font-extrabold text-[#1b140f] truncate">⏱️ Giới hạn thời gian lượt</span>
+                            </label>
+                            <select id="lobby-turn-timer-sec" onchange="onLobbyTurnTimerSecChange(this.value)" class="sketch-input px-2 py-1 text-xs font-mono font-extrabold text-[#1b140f] shrink-0">
+                                <option value="15">15 giây</option>
+                                <option value="20" selected>20 giây</option>
+                                <option value="30">30 giây</option>
+                                <option value="45">45 giây</option>
+                                <option value="60">60 giây</option>
+                            </select>
+                        </div>
                     </div>
+
+                    <!-- 50-200 Player Multi-Table Tournament Entry -->
+                    <div id="tournament-lobby-entry"></div>
                 </div>
 
                 <!-- RIGHT COLUMN: CLEAN SEGMENTED TABS + CONTENT -->
@@ -369,26 +382,25 @@
                     <div id="lobby-tab-rules" class="hidden flex-1 flex-col gap-3.5 lg:overflow-y-auto casino-scroll pr-0.5 lg:max-h-[460px]">
                         <div>
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                                <h3 class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">🃏 Quy Mô Bộ Bài (20–2000 lá)</h3>
-                                <span id="deck-size-badge" class="font-mono text-xs font-extrabold text-[#d9480f]">~42 lá</span>
+                                <h3 class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">🃏 Quy Mô Bộ Bài</h3>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <button type="button" id="deck-size-compact" onclick="onLobbyDeckSizeChange('compact')" class="deck-size-option p-2.5 text-left">
                                     <div class="font-display text-sm font-extrabold mb-0.5">⚡ Ván Nhanh</div>
-                                    <div id="deck-compact-sub" class="text-xs font-bold text-[#5a422b]">~40 lá · Kịch tính</div>
+                                    <div id="deck-compact-sub" class="text-xs font-bold text-[#5a422b]">~40 lá</div>
                                 </button>
                                 <button type="button" id="deck-size-full" onclick="onLobbyDeckSizeChange('full')" class="deck-size-option is-selected p-2.5 text-left">
                                     <div class="font-display text-sm font-extrabold mb-0.5">🔥 Chuẩn Đầy Đủ</div>
-                                    <div id="deck-full-sub" class="text-xs font-bold text-[#5a422b]">~70 lá · Đủ combo</div>
+                                    <div id="deck-full-sub" class="text-xs font-bold text-[#5a422b]">~70 lá</div>
                                 </button>
                                 <button type="button" id="deck-size-custom" onclick="onLobbyDeckSizeChange('custom')" class="deck-size-option p-2.5 text-left">
                                     <div class="font-display text-sm font-extrabold mb-0.5">🎛️ Tự Chọn</div>
-                                    <div id="deck-custom-sub" class="text-xs font-bold text-[#5a422b]">20–2000 lá tùy ý</div>
+                                    <div id="deck-custom-sub" class="text-xs font-bold text-[#5a422b]">20–2000 lá</div>
                                 </button>
                             </div>
 
                             <div id="deck-custom-wrap" class="hidden mt-2 flat-subpanel-2d p-2.5 flex flex-wrap items-center gap-2">
-                                <span class="font-display text-xs sm:text-sm font-extrabold">Số lá mục tiêu:</span>
+                                <span class="font-display text-xs sm:text-sm font-extrabold">Số lá:</span>
                                 <input id="deck-custom-slider" type="range" min="20" max="2000" step="5" value="100" oninput="onLobbyCustomDeckCountChange(this.value)" class="sketch-range flex-1 min-w-[140px]">
                                 <input id="deck-custom-input" type="number" min="20" max="2000" value="100" onchange="onLobbyCustomDeckCountChange(this.value, true)" class="sketch-input w-20 py-1 text-center font-mono text-sm font-extrabold">
                             </div>
@@ -399,31 +411,19 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <label class="exp-card-toggle">
                                     <input id="exp-imploding" type="checkbox" checked onchange="onLobbyConfigChange()" class="w-5 h-5 accent-[#d14031] shrink-0">
-                                    <div>
-                                        <div class="font-display text-sm font-extrabold text-[#1b140f]">🌋 Imploding</div>
-                                        <div class="text-xs font-bold text-[#5a422b]">Bom Lộn Ngược, Đảo Chiều, Nhắm Bắn</div>
-                                    </div>
+                                    <div class="font-display text-sm font-extrabold text-[#1b140f]">🌋 Imploding</div>
                                 </label>
                                 <label class="exp-card-toggle">
                                     <input id="exp-streaking" type="checkbox" checked onchange="onLobbyConfigChange()" class="w-5 h-5 accent-[#d14031] shrink-0">
-                                    <div>
-                                        <div class="font-display text-sm font-extrabold text-[#1b140f]">🏃 Streaking</div>
-                                        <div class="text-xs font-bold text-[#5a422b]">Ôm Bom, Nguyền Mù, Siêu Né</div>
-                                    </div>
+                                    <div class="font-display text-sm font-extrabold text-[#1b140f]">🏃 Streaking</div>
                                 </label>
                                 <label class="exp-card-toggle">
                                     <input id="exp-barking" type="checkbox" checked onchange="onLobbyConfigChange()" class="w-5 h-5 accent-[#d14031] shrink-0">
-                                    <div>
-                                        <div class="font-display text-sm font-extrabold text-[#1b140f]">🐶 Barking</div>
-                                        <div class="text-xs font-bold text-[#5a422b]">Mèo Sủa, Vương Miện, Của Tao Nhé</div>
-                                    </div>
+                                    <div class="font-display text-sm font-extrabold text-[#1b140f]">🐶 Barking</div>
                                 </label>
                                 <label class="exp-card-toggle">
                                     <input id="exp-bonus" type="checkbox" checked onchange="onLobbyConfigChange()" class="w-5 h-5 accent-[#d14031] shrink-0">
-                                    <div>
-                                        <div class="font-display text-sm font-extrabold text-[#1b140f]">😇 Good &amp; Zombie</div>
-                                        <div class="text-xs font-bold text-[#5a422b]">Mèo Thần, Mèo Ác Quỷ, Mèo Zombie</div>
-                                    </div>
+                                    <div class="font-display text-sm font-extrabold text-[#1b140f]">😇 Good &amp; Zombie</div>
                                 </label>
                             </div>
                         </div>
@@ -431,18 +431,15 @@
                         <!-- PER-CARD QUANTITY EDITOR (+/-) -->
                         <div class="flat-subpanel-2d p-3 flex flex-col gap-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="flex flex-col">
-                                    <h3 class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">📋 Số Lượng Từng Lá Bài</h3>
-                                    <span id="lobby-deck-breakdown-hint" class="text-[11px] font-bold text-[#5a422b]">Bấm − / + để tăng giảm từng lá (tối đa 2000 lá)</span>
-                                </div>
+                                <h3 class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">📋 Số Lượng Từng Lá</h3>
                                 <div class="flex items-center gap-1.5">
                                     <span id="lobby-deck-total-badge" class="font-mono text-xs font-extrabold bg-[#fff2be] text-[#1b140f] border-2 border-[#1b140f] px-2.5 py-0.5 rounded-md">0 / 2000 lá</span>
-                                    <button id="btn-reset-card-counts" type="button" onclick="resetLobbyCardCounts()" class="btn-2d btn-2d-cream px-2.5 py-1 text-[11px]" title="Khôi phục số lượng cân bằng theo số người & quy mô bộ bài">
+                                    <button id="btn-reset-card-counts" type="button" onclick="resetLobbyCardCounts()" class="btn-2d btn-2d-cream px-2.5 py-1 text-[11px]">
                                         ↺ Mặc định
                                     </button>
                                 </div>
                             </div>
-                            <input id="lobby-card-search" type="text" placeholder="🔍 Tìm nhanh tên lá bài (vd: Gỡ Bom, Nope, Thần Mèo...)" oninput="renderLobbyCardCountsEditor()" class="sketch-input w-full px-3 py-1.5 text-xs font-bold">
+                            <input id="lobby-card-search" type="text" placeholder="🔍 Tìm lá bài..." oninput="renderLobbyCardCountsEditor()" class="sketch-input w-full px-3 py-1.5 text-xs font-bold">
                             <div id="lobby-card-counts-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[260px] overflow-y-auto casino-scroll pr-0.5"></div>
                         </div>
                     </div>
@@ -452,23 +449,19 @@
                         <div class="flat-subpanel-2d p-3.5 flex flex-col gap-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">🧠 Trí Tuệ Bot AI</span>
-                                <span id="bot-iq-badge" class="font-display text-xs sm:text-sm font-extrabold text-[#fffaf0] bg-[#d14031] border-2 border-[#1b140f] px-2.5 py-0.5 rounded-md">400 IQ · Thần Bài</span>
                             </div>
                             <input id="bot-iq-slider" type="range" min="100" max="400" step="50" value="400" oninput="onLobbyBotIQChange(this.value)" class="sketch-range w-full">
                             <div class="flex justify-between font-mono text-[11px] sm:text-xs font-extrabold text-[#5a422b]">
                                 <span>100</span>
                                 <span>200</span>
                                 <span>300</span>
-                                <span>400 · Thần Bài</span>
+                                <span>400</span>
                             </div>
-                            <p id="bot-iq-desc" class="text-xs sm:text-sm font-bold text-[#3a291d] leading-relaxed">
-                                Bot Thần Bài biết ém bài đầu game, bảo vệ Mèo Thần, tính xác suất bom, nhắm đánh người hết Gỡ Bom và cài bẫy 1v1 cực chuẩn.
-                            </p>
                         </div>
 
                         <div class="flat-subpanel-2d p-3.5 flex flex-col gap-2">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">🎵 Kho 7 Bản Nhạc Nền</span>
+                                <span class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">🎵 Kho 37 Bản Nhạc Nền</span>
                                 <button type="button" onclick="SoundFX.nextTrack()" class="btn-2d btn-2d-gold px-3 py-1 text-xs sm:text-sm">⏭ Đổi bài</button>
                             </div>
                             <div id="bgm-track-list-lobby" class="flex flex-col gap-1.5 max-h-[200px] overflow-y-auto casino-scroll pr-0.5"></div>
@@ -478,21 +471,14 @@
                     <!-- TAB 4: CHỌN HÌNH NỀN SÀN ĐẤU -->
                     <div id="lobby-tab-arena" class="hidden flex-1 flex-col gap-3 lg:overflow-y-auto casino-scroll pr-0.5 lg:max-h-[420px]">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">🖼️ Chọn Sàn Đấu (6 Chủ Đề)</span>
+                            <span class="font-display text-sm sm:text-base font-extrabold text-[#1b140f]">🖼️ Chọn Sàn Đấu</span>
                             <span id="arena-theme-active-label" class="font-display text-xs font-extrabold text-[#4d2c15]">Bàn Gỗ Đèn Lồng</span>
                         </div>
                         <div id="arena-theme-grid-lobby" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-                        <p class="text-xs font-bold text-[#5a422b]">
-                            Có thể đổi sàn đấu bất cứ lúc nào ngay trong ván (nút Cài đặt góc phải).
-                        </p>
                     </div>
 
                 </div>
             </section>
-
-            <div class="text-xs sm:text-sm font-bold text-[#f2dfb9]/80 text-center px-2">
-                💡 Mẹo: Chạm hoặc vuốt lên để đánh bài · Ấn giữ để soi chi tiết công dụng lá bài
-            </div>
         </div>
     </div>
 
@@ -534,15 +520,15 @@
 
             <!-- Top-Right 44px Touch-Friendly Flat-2D Icon Tiles -->
             <div class="flex items-center gap-1.5 shrink-0">
-                <!-- 7-Track Music Switcher -->
+                <!-- 38-Track Music Switcher -->
                 <div class="relative">
-                    <button type="button" id="music-popover-btn" onclick="toggleTopPopover('music')" class="sketch-tile-btn" title="Chọn 7 bản nhạc nền" aria-label="Chọn nhạc nền">
+                    <button type="button" id="music-popover-btn" onclick="toggleTopPopover('music')" class="sketch-tile-btn" title="Chọn 38 bản nhạc nền" aria-label="Chọn nhạc nền">
                         <svg class="w-5 h-5 sm:w-6 sm:h-6 shrink-0"><use href="#ico-music"/></svg>
                         <span id="bgm-track-name-hud" class="hidden xl:inline max-w-[120px] truncate text-xs font-extrabold">Quán Mèo Jazz</span>
                     </button>
                     <div id="music-popover-menu" class="hidden absolute right-0 top-[calc(100%+8px)] z-[98] w-[290px] sm:w-80 flat-modal-2d p-3 flex flex-col gap-2">
                         <div class="flex items-center justify-between gap-2 pb-1.5 border-b-2 border-[#1b140f]/15">
-                            <span class="font-display text-sm font-extrabold text-[#1b140f]">🎵 7 Bản Nhạc Nền</span>
+                            <span class="font-display text-sm font-extrabold text-[#1b140f]">🎵 38 Bản Nhạc Nền</span>
                             <div class="flex items-center gap-1">
                                 <button type="button" onclick="SoundFX.prevTrack()" class="btn-2d-mini">⏮</button>
                                 <button type="button" onclick="SoundFX.nextTrack()" class="btn-2d-mini">⏭</button>
@@ -587,23 +573,56 @@
                     <button type="button" id="menu-popover-btn" onclick="toggleTopPopover('menu')" class="sketch-tile-btn" aria-label="Tùy chọn bàn đấu" title="Cài đặt & Rời bàn">
                         <svg class="w-5 h-5 sm:w-6 sm:h-6"><use href="#ico-gear"/></svg>
                     </button>
-                    <div id="menu-popover-panel" class="hidden absolute right-0 top-[calc(100%+8px)] z-[98] w-[268px] max-w-[calc(100vw-16px)] flat-modal-2d p-2.5 flex flex-col gap-1">
+                    <div id="menu-popover-panel" class="hidden absolute right-0 top-[calc(100%+8px)] z-[125] w-[294px] sm:w-[310px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-74px)] overflow-y-auto casino-scroll flat-modal-2d p-2.5 flex flex-col gap-1.5">
                         <button id="vfx-toggle-btn" type="button" onclick="toggleVFXMode()" class="hud-menu-item">
                             <span>✨</span><span>Hiệu ứng: Đầy đủ</span>
                         </button>
-                        <button id="bgm-toggle-btn" type="button" onclick="SoundFX.toggleBGM()" class="hud-menu-item">
-                            <span>🎵</span><span>Nhạc nền: Bật</span>
-                        </button>
-                        <button id="sound-toggle-btn" type="button" onclick="SoundFX.toggleMute()" class="hud-menu-item">
-                            <span>🔊</span><span>Âm thanh: Bật</span>
-                        </button>
-                        <div class="h-[2px] bg-[#1b140f]/15 my-1"></div>
+                        <div class="h-[2px] bg-[#1b140f]/15 my-0.5"></div>
+                        <div class="hud-vol-group px-1.5 py-1 flex flex-col gap-2">
+                            <div class="hud-vol-row">
+                                <div class="flex items-center justify-between gap-2 text-xs font-extrabold text-[#1b140f]">
+                                    <button id="bgm-mute-icon-btn" type="button" onclick="SoundFX.toggleBGM()" class="inline-flex items-center gap-1.5 hover:opacity-80 cursor-pointer" title="Bật/Tắt nhạc nền">
+                                        <svg class="w-4 h-4 shrink-0"><use href="#ico-speaker"/></svg>
+                                    </button>
+                                    <span class="flex-1 text-left">Nhạc nền</span>
+                                    <span id="bgm-volume-val" class="font-mono text-[11px] tabular-nums text-[#5a422b] min-w-[36px] text-right">80%</span>
+                                </div>
+                                <input id="bgm-volume-slider" type="range" min="0" max="100" step="1" value="80" oninput="SoundFX.setBgmVolume(this.value)" class="sketch-range w-full" aria-label="Âm lượng nhạc nền">
+                            </div>
+                            <div class="hud-vol-row">
+                                <div class="flex items-center justify-between gap-2 text-xs font-extrabold text-[#1b140f]">
+                                    <button id="sfx-mute-icon-btn" type="button" onclick="SoundFX.toggleMute()" class="inline-flex items-center gap-1.5 hover:opacity-80 cursor-pointer" title="Bật/Tắt hiệu ứng âm">
+                                        <svg class="w-4 h-4 shrink-0"><use href="#ico-speaker"/></svg>
+                                    </button>
+                                    <span class="flex-1 text-left">Âm thanh</span>
+                                    <span id="sfx-volume-val" class="font-mono text-[11px] tabular-nums text-[#5a422b] min-w-[36px] text-right">85%</span>
+                                </div>
+                                <input id="sfx-volume-slider" type="range" min="0" max="100" step="1" value="85" oninput="SoundFX.setSfxVolume(this.value)" class="sketch-range w-full" aria-label="Âm lượng hiệu ứng">
+                            </div>
+                            <div class="hud-vol-row">
+                                <div class="flex items-center justify-between gap-2 text-xs font-extrabold text-[#1b140f]">
+                                    <button id="voice-remote-mute-btn" type="button" onclick="VoiceChat.toggleRemoteMute()" class="inline-flex items-center justify-center w-5 h-5 text-sm hover:opacity-80 cursor-pointer" title="Bật/Tắt voice đối thủ">🎧</button>
+                                    <span class="flex-1 text-left">Voice đối thủ</span>
+                                    <span id="voice-remote-val" class="font-mono text-[11px] tabular-nums text-[#5a422b] min-w-[36px] text-right">100%</span>
+                                </div>
+                                <input id="voice-remote-slider" type="range" min="0" max="100" step="1" value="100" oninput="VoiceChat.setRemoteVolume(this.value)" class="sketch-range w-full" aria-label="Âm lượng voice chat đối thủ">
+                            </div>
+                            <div class="hud-vol-row">
+                                <div class="flex items-center justify-between gap-2 text-xs font-extrabold text-[#1b140f]">
+                                    <button id="voice-mic-mute-btn" type="button" onclick="VoiceChat.toggleMicOutputMute()" class="inline-flex items-center justify-center w-5 h-5 text-sm hover:opacity-80 cursor-pointer" title="Bật/Tắt âm lượng đầu ra của mic">🎙️</button>
+                                    <span class="flex-1 text-left">Mic đầu ra</span>
+                                    <span id="voice-mic-val" class="font-mono text-[11px] tabular-nums text-[#5a422b] min-w-[36px] text-right">100%</span>
+                                </div>
+                                <input id="voice-mic-slider" type="range" min="0" max="100" step="1" value="100" oninput="VoiceChat.setMicVolume(this.value)" class="sketch-range w-full" aria-label="Âm lượng đầu ra micro của bạn">
+                            </div>
+                        </div>
+                        <div class="h-[2px] bg-[#1b140f]/15 my-0.5"></div>
                         <div class="px-1 pt-0.5 pb-1">
                             <div class="font-display text-xs font-extrabold text-[#5a422b] mb-1.5">🖼️ Đổi nền sàn đấu</div>
                             <div id="arena-theme-grid-menu" class="grid grid-cols-2 gap-1.5"></div>
                         </div>
-                        <div class="h-[2px] bg-[#1b140f]/15 my-1"></div>
-                        <button type="button" onclick="closeTopPopovers(); requestRestart();" class="hud-menu-item">
+                        <div class="h-[2px] bg-[#1b140f]/15 my-0.5"></div>
+                        <button id="menu-restart-btn" type="button" onclick="closeTopPopovers(); requestRestart();" class="hud-menu-item">
                             <span>🔄</span><span>Chơi lại ván này</span>
                         </button>
                         <button type="button" onclick="closeTopPopovers(); leaveRoom();" class="hud-menu-item !text-[#c93e31]">
@@ -618,7 +637,7 @@
         <div id="opponents-area" class="w-full max-w-[1440px] mx-auto px-2.5 sm:px-5 pt-1 pb-1 flex flex-wrap justify-center items-stretch gap-2 z-20 shrink-0"></div>
 
         <!-- CENTER DUEL STAGE: Stacked vertically on Portrait Phones (Log Top, Deck+Discard Side-by-Side Thumb Zone!), 3-Column on Desktop -->
-        <main class="flex-1 min-h-0 w-full flex items-center justify-center relative px-3 sm:px-6 z-20">
+        <main class="arena-main-stage flex-1 min-h-0 w-full flex items-center justify-center relative px-3 sm:px-6 z-20">
             <div class="arena-center-stage w-full max-w-4xl">
 
                 <!-- Turn Banner + Compact Action Log (Top on Portrait Mobile, Center on Desktop) -->
@@ -673,25 +692,6 @@
                     </span>
                 </div>
             </div>
-
-            <!-- Lower-Right Card Activation Spotlight HUD -->
-            <aside id="md-card-hud" class="md-card-hud hidden fixed right-4 bottom-[220px] w-[248px] z-[38] pointer-events-none">
-                <div class="md-hud-frame">
-                    <div class="md-hud-header">
-                        <div id="md-hud-name" class="md-hud-name">TÊN LÁ BÀI</div>
-                        <span id="md-hud-rarity" class="md-rarity-badge md-rarity-sr">SR</span>
-                    </div>
-                    <div class="md-hud-meta-row">
-                        <span id="md-hud-type" class="md-hud-type">ACTION</span>
-                        <span id="md-hud-actor" class="md-hud-actor">Người chơi</span>
-                    </div>
-                    <div class="md-hud-art-box">
-                        <img id="md-hud-img" src="" alt="" class="md-hud-img hidden">
-                        <div id="md-hud-fallback-art" class="md-hud-fallback">🃏</div>
-                    </div>
-                    <div id="md-hud-desc" class="md-hud-desc"></div>
-                </div>
-            </aside>
         </main>
 
         <!-- COLLAPSIBLE FLAT-2D CHAT DOCK -->
@@ -731,16 +731,29 @@
         </button>
 
         <!-- MY STATUS BADGES + SWIPE-UP CUE + TOUCH HAND DOCK -->
-        <div class="w-full flex flex-col items-center shrink-0 z-30 relative">
+        <div id="arena-bottom-dock" class="w-full flex flex-col items-center shrink-0 z-30 relative">
             <div id="swipe-play-cue" class="swipe-play-cue hidden pointer-events-none">↑ Vuốt lên để đánh bài</div>
             <div id="my-status-badges" class="flex flex-wrap items-center justify-center gap-1.5 px-2.5 pb-1 text-xs sm:text-sm font-extrabold z-40"></div>
+            <div class="flex items-center justify-between px-3 py-1 bg-[#fff2be] border-2 border-[#1b1714] rounded-t-lg text-xs font-extrabold shadow-[2px_-2px_0_#1b1714] w-full max-w-md mx-auto mb-[-2px] z-40">
+                <div class="flex items-center gap-1.5">
+                    <span>🎴 Giãn bài:</span>
+                    <button type="button" onclick="adjustCardSpacing(-1)" class="btn-2d btn-2d-cream px-2 py-0.5 text-xs font-extrabold">➖</button>
+                    <span id="card-spacing-val" class="font-mono text-xs font-extrabold tabular-nums">1.0x</span>
+                    <button type="button" onclick="adjustCardSpacing(1)" class="btn-2d btn-2d-cream px-2 py-0.5 text-xs font-extrabold">➕</button>
+                </div>
+                <div id="table-turn-counter" class="font-mono text-xs font-extrabold text-[#d14031] tabular-nums">Lượt: 1</div>
+            </div>
             <div class="hand-dock">
                 <div id="hand-area" class="hand-fan-container"></div>
             </div>
-            <div class="sm:hidden text-[11px] font-bold text-[#f5e7cb]/75 pb-[max(4px,env(safe-area-inset-bottom))] leading-none pointer-events-none">
-                Chạm / vuốt lên để đánh · Vuốt ngang chọn lá · Giữ để soi
-            </div>
         </div>
+
+        <!-- Bottom-Left Main Player Voice Mic Toggle -->
+        <button type="button" id="my-voice-mic-btn" onclick="VoiceChat.toggleMic()" class="my-voice-mic-btn is-muted" aria-label="Bật hoặc tắt micro" aria-pressed="false" title="Mic đang tắt · Bấm để bật">
+            <span class="my-voice-mic-ico" data-state="off">
+                <svg class="voice-mic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 11v-1"/><path d="M5 10v1a7 7 0 0 0 11.43 5.42"/><path d="M15 9.34V5.5a3 3 0 0 0-5.94-.6"/><path d="M9 12.18A3 3 0 0 0 14.36 14"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg>
+            </span>
+        </button>
 
         <!-- Global VFX Stage -->
         <div id="fx-stage" class="fixed inset-0 pointer-events-none z-[58] overflow-hidden"></div>
@@ -861,25 +874,33 @@
         </div>
     </div>
 
-    <!-- Large-Room Turn-Order & Players Roster Modal (10–200 Players) -->
-    <div id="players-roster-modal" onclick="closePlayersRosterModal()" class="hidden fixed inset-0 z-[104] bg-[#120b07]/76 flex items-center justify-center p-3 sm:p-4">
-        <div onclick="event.stopPropagation()" class="flat-modal-2d max-w-3xl w-full p-4 sm:p-5 flex flex-col gap-3 max-h-[86dvh]">
-            <div class="flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                    <h3 id="roster-modal-title" class="text-lg sm:text-2xl font-extrabold text-[#1b140f] truncate">👥 Vòng lượt bàn đấu</h3>
-                    <div id="roster-modal-subtitle" class="text-xs font-bold text-[#6b4f35] mt-0.5 tabular-nums"></div>
+    <!-- Floating Draggable & Resizable Turn-Order & Players Roster Window -->
+    <div id="players-roster-modal" class="hidden fixed inset-0 z-[104] pointer-events-none">
+        <div id="roster-modal-window" class="flat-modal-2d pointer-events-auto p-3.5 sm:p-4 flex flex-col gap-2.5">
+            <div id="roster-modal-header" class="flex items-center justify-between gap-2 pb-1 border-b border-[#1b140f]/15">
+                <div class="min-w-0 flex items-center gap-2">
+                    <span class="text-sm text-[#6b4f35]/70 shrink-0" aria-hidden="true">⋮⋮</span>
+                    <div class="min-w-0">
+                        <h3 id="roster-modal-title" class="text-base sm:text-lg font-extrabold text-[#1b140f] truncate">👥 Vòng lượt bàn đấu</h3>
+                        <div id="roster-modal-subtitle" class="text-[11px] font-bold text-[#6b4f35] tabular-nums truncate"></div>
+                    </div>
                 </div>
-                <button type="button" onclick="closePlayersRosterModal()" class="btn-2d btn-2d-cream px-3 py-1.5 text-xs font-extrabold shrink-0">✕ Đóng</button>
+                <button type="button" onclick="closePlayersRosterModal()" class="btn-2d btn-2d-cream px-2.5 py-1 text-xs font-extrabold shrink-0">✕ Đóng</button>
             </div>
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <input id="roster-search-input" type="text" placeholder="Tìm tên người chơi trong phòng..." oninput="renderPlayersRosterList()" class="sketch-input flex-1 px-3 py-2 text-sm font-bold">
+                <input id="roster-search-input" type="text" placeholder="Tìm người chơi..." oninput="renderPlayersRosterList()" class="sketch-input flex-1 px-3 py-1.5 text-xs sm:text-sm font-bold">
                 <div id="roster-filter-bar" class="flex items-center gap-1 p-1 rounded-xl bg-[#e7d6b5] border-2 border-[#1b140f] shrink-0">
                     <button type="button" data-roster-filter="order" onclick="setRosterFilter('order')" class="roster-filter-btn is-active">Vòng lượt</button>
                     <button type="button" data-roster-filter="alive" onclick="setRosterFilter('alive')" class="roster-filter-btn">Còn sống</button>
                     <button type="button" data-roster-filter="alerts" onclick="setRosterFilter('alerts')" class="roster-filter-btn">Bẫy / Bom</button>
                 </div>
             </div>
-            <div id="roster-modal-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 overflow-y-auto casino-scroll p-1"></div>
+            <div id="roster-modal-grid" class="roster-responsive-grid flex-1 min-h-0 overflow-y-auto casino-scroll p-1 pb-3"></div>
+            <div id="roster-resize-handle" title="Kéo để chỉnh kích thước" aria-label="Kéo để chỉnh kích thước">
+                <svg viewBox="0 0 14 14" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M5 13L13 5M9.5 13L13 9.5"/>
+                </svg>
+            </div>
         </div>
     </div>
 
@@ -906,9 +927,6 @@
     <div id="alter-modal" class="hidden fixed inset-0 z-[102] bg-[#120b07]/78 flex items-center justify-center p-3 sm:p-4">
         <div class="flat-modal-2d max-w-3xl w-full p-4 sm:p-5 flex flex-col items-center gap-3.5 max-h-[90dvh] overflow-y-auto casino-scroll">
             <h3 id="alter-title" class="font-display text-xl sm:text-2xl font-extrabold text-[#1b140f] text-center">🔮 Sắp Xếp Tương Lai</h3>
-            <p class="text-xs sm:text-sm font-bold text-[#5a422b] text-center">
-                Bấm lần lượt từng lá theo thứ tự đặt lại chồng bài: <span class="text-[#d14031] font-extrabold">#1 nằm trên cùng!</span>
-            </p>
             <div id="alter-picked-info" class="text-xs sm:text-sm font-extrabold text-[#2f6e30] bg-[#e2f5dc] border-2 border-[#1b140f] rounded-lg px-3.5 py-1"></div>
             <div id="alter-cards-area" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 py-1"></div>
             <div class="flex items-center gap-2.5">
@@ -944,7 +962,7 @@
     <div id="search-modal" class="hidden fixed inset-0 z-[102] bg-[#120b07]/78 flex items-center justify-center p-3 sm:p-4">
         <div class="flat-modal-2d max-w-3xl w-full p-4 sm:p-5 flex flex-col gap-3 max-h-[88dvh]">
             <h3 class="font-display text-lg sm:text-2xl font-extrabold text-[#1b140f] text-center">🔎 Chọn 1 Lá Bài Từ Chồng Bài</h3>
-            <p id="search-modal-desc" class="text-xs sm:text-sm font-bold text-[#5a422b] text-center">Bấm vào 1 lá bài bên dưới để lấy lên tay (các lá còn lại sẽ được xào lại vào bộ bài):</p>
+            <p id="search-modal-desc" class="hidden text-xs sm:text-sm font-bold text-[#5a422b] text-center"></p>
             <div id="search-cards-grid" class="flex flex-wrap items-center justify-center gap-2.5 overflow-y-auto casino-scroll p-1"></div>
         </div>
     </div>
@@ -963,7 +981,7 @@
     </div>
 
     <!-- Custom In-App Confirm Modal -->
-    <div id="app-confirm-modal" class="hidden fixed inset-0 z-[140] bg-[#120b07]/78 flex items-center justify-center p-4">
+    <div id="app-confirm-modal" class="hidden fixed inset-0 z-[250] bg-[#120b07]/78 flex items-center justify-center p-4">
         <div class="flat-modal-2d max-w-sm w-full p-5 text-center flex flex-col gap-3.5">
             <h3 class="font-display text-lg sm:text-xl font-extrabold text-[#1b140f]">Xác nhận thao tác</h3>
             <p id="app-confirm-message" class="text-sm sm:text-base font-bold text-[#5a422b] leading-relaxed"></p>
@@ -1044,8 +1062,11 @@
                 if (which === 'music' && typeof SoundFX !== 'undefined' && typeof SoundFX.syncTrackUI === 'function') {
                     SoundFX.syncTrackUI();
                 }
-                if (which === 'menu' && typeof renderArenaThemePickers === 'function') {
-                    renderArenaThemePickers();
+                if (which === 'menu') {
+                    if (typeof renderArenaThemePickers === 'function') renderArenaThemePickers();
+                    if (typeof SoundFX !== 'undefined' && typeof SoundFX.updateBGMButtonUI === 'function') SoundFX.updateBGMButtonUI();
+                    if (typeof VoiceChat !== 'undefined' && typeof VoiceChat.syncVolumeUI === 'function') VoiceChat.syncVolumeUI();
+                    if (typeof updateTournamentMenuVisibility === 'function') updateTournamentMenuVisibility();
                 }
             }
         }
@@ -1068,10 +1089,12 @@
     </script>
 
     <!-- Game Engine Modules -->
-    <script src="sound.js?v=20261126v15"></script>
-    <script src="cards.js?v=20261203v21"></script>
-    <script src="vfx.js?v=20261126v15"></script>
-    <script src="ai.js?v=20261126v15"></script>
-    <script src="game.js?v=20261203v25"></script>
+    <script src="sound.js?v=20261205v2"></script>
+    <script src="voice.js?v=20261205v2"></script>
+    <script src="cards.js?v=20261205v2"></script>
+    <script src="vfx.js?v=20261205v2"></script>
+    <script src="ai.js?v=20261205v2"></script>
+    <script src="game.js?v=20261205v2"></script>
+    <script src="tournament.js?v=20261205v2"></script>
 </body>
 </html>

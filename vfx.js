@@ -1143,11 +1143,7 @@ function getMasterDuelCardMeta(cardKey, effectiveType) {
     return { rarity, typeLabel, stars };
 }
 
-function showMasterDuelCardHUD(cardKey, effectiveType, actor) {
-    if (!vfxEnabled) return;
-    const hud = document.getElementById("md-card-hud");
-    if (!hud) return;
-
+function showMasterDuelCardHUD() {
     if (hudTypewriterTimer) {
         clearInterval(hudTypewriterTimer);
         hudTypewriterTimer = null;
@@ -1156,76 +1152,8 @@ function showMasterDuelCardHUD(cardKey, effectiveType, actor) {
         clearTimeout(hudLingerTimer);
         hudLingerTimer = null;
     }
-
-    const cleanKey = cardKey === "IMPLODING_BOMB_FACEUP" ? "IMPLODING_BOMB" : (cardKey || "DEFUSE");
-    const c = CARD_INFO[cleanKey] || CARD_INFO.DEFUSE;
-    const meta = getMasterDuelCardMeta(cleanKey, effectiveType);
-
-    const nameEl = document.getElementById("md-hud-name");
-    const rarityEl = document.getElementById("md-hud-rarity");
-    const typeEl = document.getElementById("md-hud-type");
-    const actorEl = document.getElementById("md-hud-actor");
-    const imgEl = document.getElementById("md-hud-img");
-    const fbEl = document.getElementById("md-hud-fallback-art");
-    const descEl = document.getElementById("md-hud-desc");
-
-    if (nameEl) nameEl.textContent = `${c.icon || "🃏"} ${c.vnName || cleanKey}`;
-    if (rarityEl) {
-        rarityEl.textContent = meta.rarity;
-        rarityEl.className = `md-rarity-badge ${meta.rarity === "UR" ? "md-rarity-ur" : "md-rarity-sr"}`;
-    }
-    if (typeEl) typeEl.textContent = meta.typeLabel;
-    if (actorEl) actorEl.textContent = `${actor?.avatar || "😼"} ${actor?.name || "Người chơi"}`;
-
-    const imgSrc = (typeof getCardImageSrc === "function") ? getCardImageSrc(cleanKey, 0) : "";
-    if (imgEl && fbEl) {
-        if (imgSrc) {
-            imgEl.classList.remove("hidden");
-            fbEl.classList.add("hidden");
-            imgEl.onerror = () => {
-                const fbSrc = (typeof getCardFallbackImageSrc === "function") ? getCardFallbackImageSrc(cleanKey, 0) : "";
-                if (fbSrc && imgEl.dataset.retried !== "1") {
-                    imgEl.dataset.retried = "1";
-                    imgEl.src = fbSrc;
-                } else if (c.svgFallback) {
-                    imgEl.onerror = null;
-                    imgEl.src = c.svgFallback;
-                } else {
-                    imgEl.classList.add("hidden");
-                    fbEl.classList.remove("hidden");
-                    fbEl.className = `md-hud-fallback ${c.bg || "bg-stone-800"}`;
-                    fbEl.innerHTML = `<div class="text-4xl mb-1">${c.icon}</div><div class="text-xs font-black text-white uppercase">${c.vnName}</div>`;
-                }
-            };
-            imgEl.dataset.retried = "";
-            imgEl.src = imgSrc;
-        } else {
-            imgEl.classList.add("hidden");
-            fbEl.classList.remove("hidden");
-            fbEl.className = `md-hud-fallback ${c.bg || "bg-stone-800"}`;
-            fbEl.innerHTML = `<div class="text-4xl mb-1">${c.icon}</div><div class="text-xs font-black text-white uppercase">${c.vnName}</div>`;
-        }
-    }
-
-    hud.classList.remove("hidden", "is-leaving", "is-entering");
-    void hud.offsetWidth;
-    hud.classList.add("is-entering");
-
-    // Fast snappy typewriter (~450ms total) so player reads full effect comfortably within 1.5s intro
-    if (descEl) {
-        const fullText = (c.quote || c.vnName || "Kích hoạt hiệu ứng đặc biệt!").trim();
-        descEl.textContent = "";
-        const charStep = Math.max(3, Math.ceil(fullText.length / 26));
-        let idx = 0;
-        hudTypewriterTimer = setInterval(() => {
-            idx = Math.min(fullText.length, idx + charStep);
-            descEl.textContent = fullText.slice(0, idx);
-            if (idx >= fullText.length) {
-                clearInterval(hudTypewriterTimer);
-                hudTypewriterTimer = null;
-            }
-        }, 16);
-    }
+    const hud = document.getElementById("md-card-hud");
+    if (hud) hud.classList.add("hidden");
 }
 
 function hideMasterDuelCardHUD() {
@@ -2798,6 +2726,13 @@ async function slamCardToDiscard(backdrop, fx, cleanKey, effectiveType, themeCol
 }
 
 // ==================== 6. ENGINE VFX ĐỘC BẢN TỪNG LÁ BÀI (BESPOKE STORYBOARDS + GENERATED ASSETS) ====================
+let _lastHeavyFxAt = 0;
+const TOURNAMENT_DRAMATIC_FX = new Set([
+    "BOMB", "IMPLODING_BOMB", "IMPLODING_BOMB_FACEUP", "CATOMIC_BOMB",
+    "TIMEBOMB_KITTEN", "DEFUSE", "TIMEBOMB_DEFUSE", "ZOMBIE_KITTEN",
+    "NOPE", "YUP", "ARMAGEDDON", "GODCAT"
+]);
+
 async function playCardUniqueFX(fxData) {
     const myRunId = ++activeFxRunId;
     if (activeCleanupFn) {
@@ -2836,7 +2771,14 @@ async function playCardUniqueFX(fxData) {
     const stage = document.getElementById("fx-stage");
     stage.innerHTML = "";
 
-    if (!vfxEnabled) {
+    const nowFx = Date.now();
+    const isTournamentFastPath = !!(typeof G !== "undefined" && G && G.isTournament && (
+        (!TOURNAMENT_DRAMATIC_FX.has(effectiveType) && actor.isBot) ||
+        (nowFx - _lastHeavyFxAt < 950 && !TOURNAMENT_DRAMATIC_FX.has(effectiveType))
+    ));
+    if (!isTournamentFastPath) _lastHeavyFxAt = nowFx;
+
+    if (!vfxEnabled || isTournamentFastPath) {
         const Wmin = window.innerWidth;
         const Hmin = window.innerHeight;
         const minW = Wmin < 640 ? 118 : 164;
@@ -4694,6 +4636,10 @@ function spawnFloatingEmoji(emoji, senderName) {
 }
 
 function sendEmoji(emoji) {
+    if (window.TournamentClient && window.TournamentClient.isActive() && !window.TournamentClient.isInWarmup()) {
+        window.TournamentClient.sendTableEmoji(emoji);
+        return;
+    }
     const meObj = getPlayerById(myPlayerId);
     const myName = meObj ? meObj.name : "Người chơi";
     spawnFloatingEmoji(emoji, myName);
@@ -4738,8 +4684,12 @@ function spawnTeamPingEffect(pingType, senderName = "Đồng đội") {
     setTimeout(() => toast.remove(), 2250);
 }
 
+let _lastScreenBoomAt = 0;
 function triggerScreenExplosionEffect() {
     if (!vfxEnabled) return;
+    const now = Date.now();
+    if (now - _lastScreenBoomAt < 900) return;
+    _lastScreenBoomAt = now;
     const body = document.getElementById("main-body");
     body.classList.remove("shake-boom");
     void body.offsetWidth;

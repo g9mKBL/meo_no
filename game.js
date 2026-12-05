@@ -10,6 +10,7 @@ let lastSentHostSecretsSig = "";
 let hostSyncCount = 0;
 let localNopeTicker = null;
 let localEmergencyTicker = null;
+let oppTimerTicker = null;
 let myPlayerId = 0, isHost = true, gameStarted = false;
 let lastStateSeqReceived = -1;
 let currentMatchEpoch = 0;
@@ -17,7 +18,13 @@ let currentMatchEpoch = 0;
 let lastRenderedHandSignature = "";
 let lastOppSignature = "";
 let lastRailTurnId = null;
+let lastOppAnimTurnId = null;
+let lastOppAnimTableKey = "";
+let oppAnimCleanupTimer = null;
 let currentRosterFilter = "order";
+let spectatePovPlayerId = null;
+let spectatePovTableId = "";
+let rosterWindowGeo = null;
 let lastDiscardSignature = "";
 let lastPingIdSeen = 0;
 let lastDismissedShareFutureId = 0;
@@ -228,9 +235,34 @@ function setArenaVisible(visible) {
         }
         if (chatBubble) chatBubble.classList.add("hidden");
         if (chatDock) chatDock.classList.add("hidden");
+        if (oppTimerTicker) {
+            clearInterval(oppTimerTicker);
+            oppTimerTicker = null;
+        }
+        spectatePovPlayerId = null;
+        spectatePovTableId = "";
+        if (typeof closePlayersRosterModal === "function") {
+            closePlayersRosterModal();
+        }
+        if (typeof VoiceChat !== "undefined") {
+            VoiceChat.syncDom();
+        }
     }
+    updateTournamentMenuVisibility();
 }
 window.setArenaVisible = setArenaVisible;
+
+function updateTournamentMenuVisibility() {
+    const restartBtn = document.getElementById("menu-restart-btn");
+    const inTournamentMode = Boolean(
+        (typeof G !== "undefined" && G && G.isTournament) ||
+        (window.TournamentClient && typeof window.TournamentClient.isActive === "function" && window.TournamentClient.isActive() && !(typeof window.TournamentClient.isInWarmup === "function" && window.TournamentClient.isInWarmup()))
+    );
+    if (restartBtn) {
+        restartBtn.classList.toggle("hidden", inTournamentMode);
+    }
+}
+window.updateTournamentMenuVisibility = updateTournamentMenuVisibility;
 
 function sanitizeSafeTextField(str, maxLen, fallback) {
     const cleaned = String(str ?? "")
@@ -406,6 +438,9 @@ function disconnectRoomSocket(sendExplicitLeave = false) {
     if (wsReconnectTimer) {
         clearTimeout(wsReconnectTimer);
         wsReconnectTimer = null;
+    }
+    if (typeof VoiceChat !== "undefined") {
+        VoiceChat.leave(true);
     }
     if (roomWs) {
         const wsToClose = roomWs;
@@ -653,6 +688,9 @@ window.addEventListener("DOMContentLoaded", () => {
             if (typeof relayoutHandCardsInPlace === "function") {
                 relayoutHandCardsInPlace();
             }
+            if (typeof clampRosterWindowToViewport === "function") {
+                clampRosterWindowToViewport();
+            }
             const nextTier = getViewportTier();
             if (nextTier !== lastResizeBreakpointTier) {
                 lastResizeBreakpointTier = nextTier;
@@ -667,6 +705,8 @@ window.addEventListener("DOMContentLoaded", () => {
     initLobbyUI();
     initCardTouchAndInspectController();
     initMobileChatBubbleController();
+    initRosterWindowController();
+    initSpectatorPovController();
 });
 
 function showLobbyNotice(msg, durationMs = 3500) {
@@ -681,10 +721,7 @@ function showLobbyNotice(msg, durationMs = 3500) {
 }
 
 function updateNameReminderUI() {
-    const pill = document.getElementById("name-reminder-pill");
-    if (!pill) return;
-    const isDefault = (myProfile.name || "").trim() === "Người chơi";
-    pill.classList.toggle("hidden", !isDefault);
+    // Removed name reminder pill per user request
 }
 
 function initLobbyUI() {
@@ -1134,9 +1171,9 @@ function updateDeckSizeButtonsUI(mode = "compact", customCount = null) {
     const customInput = document.getElementById("deck-custom-input");
     const badge = document.getElementById("deck-size-badge");
 
-    if (compactSub) compactSub.innerText = `~${compactTarget} lá · Nhanh`;
-    if (fullSub) fullSub.innerText = `~${fullTarget} lá · Vui`;
-    if (customSub) customSub.innerText = `${customExact} lá · Custom`;
+    if (compactSub) compactSub.innerText = `~${compactTarget} lá`;
+    if (fullSub) fullSub.innerText = `~${fullTarget} lá`;
+    if (customSub) customSub.innerText = `${customExact} lá`;
 
     if (btnCompact) {
         btnCompact.className = normalized === "compact"
@@ -1171,9 +1208,9 @@ function updateDeckSizeButtonsUI(mode = "compact", customCount = null) {
         if (normalized === "custom") {
             badge.innerText = `${customExact} lá · Custom`;
         } else if (normalized === "full") {
-            badge.innerText = `~${fullTarget} lá · ${activePlayers}P`;
+            badge.innerText = `~${fullTarget} lá`;
         } else {
-            badge.innerText = `~${compactTarget} lá · ${activePlayers}P`;
+            badge.innerText = `~${compactTarget} lá`;
         }
         badge.className = "font-mono text-xs font-extrabold text-[#d9480f]";
     }
@@ -1216,6 +1253,34 @@ function onLobbyCustomDeckCountChange(val, normalizeInput = false) {
         const inputEl = document.getElementById("deck-custom-input");
         if (inputEl) inputEl.value = String(clamped);
     }
+    if (isHost && lobbyConnected && conn.open && G.room.mode !== "sandbox") {
+        broadcastLobbyUpdate();
+    }
+}
+
+function onLobbyTurnTimerToggle(checked) {
+    if (!isHost && lobbyConnected) {
+        showLobbyNotice("Chỉ Chủ phòng (Host) mới được bật/tắt giới hạn thời gian lượt!");
+        renderLobbyUI();
+        return;
+    }
+    G.room.turnTimerEnabled = Boolean(checked);
+    G.room.turnTimerSec = Math.max(10, Math.min(120, parseInt(G.room.turnTimerSec || 20, 10) || 20));
+    renderLobbyUI();
+    if (isHost && lobbyConnected && conn.open && G.room.mode !== "sandbox") {
+        broadcastLobbyUpdate();
+    }
+}
+
+function onLobbyTurnTimerSecChange(val) {
+    if (!isHost && lobbyConnected) {
+        showLobbyNotice("Chỉ Chủ phòng (Host) mới được chỉnh thời gian đánh lượt!");
+        renderLobbyUI();
+        return;
+    }
+    const parsed = Math.max(10, Math.min(120, parseInt(val, 10) || 20));
+    G.room.turnTimerSec = parsed;
+    renderLobbyUI();
     if (isHost && lobbyConnected && conn.open && G.room.mode !== "sandbox") {
         broadcastLobbyUpdate();
     }
@@ -1272,17 +1337,8 @@ function onLobbyMaxSlotsChange(val, normalizeInput = false) {
     }
 }
 
-function hostToggleLockSlot(slotIdx) {
-    if (!isHost) return;
-    const slot = G.room.slots[slotIdx];
-    if (!slot || slot.isHost) return;
-    if (slot.status === "empty") {
-        slot.status = "locked";
-    } else if (slot.status === "locked") {
-        slot.status = "empty";
-    }
-    renderLobbyUI();
-    if (lobbyConnected && conn.open && G.room.mode !== "sandbox") broadcastLobbyUpdate();
+function hostToggleLockSlot() {
+    // Seat locking removed per user request
 }
 
 function hostAssignBotToSlot(slotIdx, botIdxStr) {
@@ -1477,6 +1533,19 @@ function renderLobbyUI() {
     G.room.maxSlots = totalSeats;
     const readOnlyLobby = (!isHost && lobbyConnected);
 
+    const turnTimerToggleEl = document.getElementById("lobby-turn-timer-toggle");
+    const turnTimerSecEl = document.getElementById("lobby-turn-timer-sec");
+    if (turnTimerToggleEl) {
+        turnTimerToggleEl.checked = Boolean(G.room.turnTimerEnabled);
+        turnTimerToggleEl.disabled = readOnlyLobby;
+    }
+    if (turnTimerSecEl) {
+        const secVal = Math.max(10, Math.min(120, parseInt(G.room.turnTimerSec || 20, 10) || 20));
+        turnTimerSecEl.value = String(secVal);
+        turnTimerSecEl.disabled = readOnlyLobby || !G.room.turnTimerEnabled;
+        turnTimerSecEl.classList.toggle("opacity-50", !G.room.turnTimerEnabled);
+    }
+
     const maxSlotsInp = document.getElementById("lobby-max-slots-input");
     if (maxSlotsInp) {
         if (document.activeElement !== maxSlotsInp || readOnlyLobby) {
@@ -1630,26 +1699,9 @@ function renderLobbySlots() {
                         <span class="text-2xl sm:text-3xl shrink-0 leading-none">${safeBotAv}</span>
                         <div class="min-w-0 flex-1">
                             <div title="${botName}" class="text-[13px] sm:text-sm font-extrabold text-[#23170e] leading-tight line-clamp-2 break-words">${botName}</div>
-                            <div class="font-mono text-[11px] sm:text-xs font-extrabold text-[#9a4d08] mt-0.5">${G.room.botIQ || 400} IQ</div>
                         </div>
                     </div>
                     ${botControls}
-                </div>
-            `;
-        }
-
-        if (slot.status === "locked") {
-            const unlockBtn = canManage
-                ? `<button type="button" onclick="hostToggleLockSlot(${idx})" class="tavern-chip-btn w-full text-xs">🔓 Mở ghế</button>`
-                : "";
-            return `
-                <div class="tavern-seat-plaque is-locked p-3 flex flex-col justify-between gap-2 min-h-[120px] opacity-80">
-                    <div class="flex items-center justify-between">
-                        <span class="font-mono text-xs font-bold text-[#6f5a46]">#${seatNum}</span>
-                        <span class="font-mono text-xs font-extrabold text-[#6f5a46]">🔒 ĐÓNG</span>
-                    </div>
-                    <div class="text-center text-sm font-bold text-[#6f5a46] my-auto">Đã khóa</div>
-                    ${unlockBtn}
                 </div>
             `;
         }
@@ -1659,7 +1711,6 @@ function renderLobbySlots() {
                 <button type="button" onclick="hostAssignRandomBotToSlot(${idx})" class="tavern-chip-btn flex-1 text-xs">
                     + Thêm Bot
                 </button>
-                <button type="button" onclick="hostToggleLockSlot(${idx})" class="tavern-chip-btn text-xs" title="Khóa ghế">🔒</button>
             </div>
         ` : `<div class="text-xs font-bold text-[#7a6045] text-center">Ghế trống</div>`;
 
@@ -1761,6 +1812,9 @@ function connectCloudRoom(code, onReadyCallback, wantHost = false) {
                 }
                 return;
             }
+            if (typeof VoiceChat !== "undefined" && VoiceChat.handleWsMessage(msg)) {
+                return;
+            }
 
             if (msg.type === "CMD_ACK") {
                 localActionLockUntil = 0;
@@ -1776,6 +1830,16 @@ function connectCloudRoom(code, onReadyCallback, wantHost = false) {
                 }
                 const banner = document.getElementById("rejoin-room-banner");
                 if (banner) banner.classList.add("hidden");
+
+                if (typeof VoiceChat !== "undefined") {
+                    VoiceChat.bindTransport("room", (payload) => {
+                        if (roomWs && roomWs.readyState === WebSocket.OPEN) {
+                            roomWs.send(JSON.stringify(payload));
+                            return true;
+                        }
+                        return false;
+                    }, true);
+                }
 
                 if (msg.gameStarted && msg.state) {
                     gameStarted = true;
@@ -1942,7 +2006,7 @@ function connectCloudRoom(code, onReadyCallback, wantHost = false) {
                     clearActiveRoomSession();
                     showGameNotice("Chủ phòng đã đóng phòng chơi!", 3200);
                     setTimeout(() => {
-                        if (typeof leaveRoom === "function") leaveRoom();
+                        if (typeof leaveRoom === "function") leaveRoom(true);
                     }, 900);
                     return;
                 }
@@ -2264,7 +2328,7 @@ async function checkSavedRoomOnLoad() {
                 const stateLabel = info.gameStarted
                     ? (info.paused ? "đang TẠM DỪNG chờ bạn" : "đang diễn ra")
                     : "đang mở tại sảnh chờ";
-                txt.innerText = `Phòng #${info.code} ${stateLabel}. Bấm để vào lại đúng ghế của bạn!`;
+                txt.innerText = `Phòng #${info.code} (${stateLabel})`;
             }
             banner.classList.remove("hidden");
         } else {
@@ -2318,7 +2382,57 @@ function startLobbyMatch() {
     initGameHost();
 }
 
-function leaveRoom() {
+let _savedWarmupRoomState = null;
+
+window.startTournamentWarmupBotMatch = function() {
+    disconnectRoomSocket(false);
+    _savedWarmupRoomState = {
+        maxSlots: G.room.maxSlots,
+        slots: Array.isArray(G.room.slots) ? G.room.slots.slice() : [],
+        mode: G.room.mode,
+    };
+    lobbyConnected = false;
+    hasReceivedLobbyFromHost = false;
+    isHost = true;
+    gameStarted = true;
+    G.isSandboxMode = false;
+    G.room.mode = "normal";
+    G.room.slots = createInitialLobbySlots(4);
+    setArenaVisible(true);
+    initGameHost();
+};
+
+window.abortWarmupToTournament = function() {
+    if (nopeInterval) { clearInterval(nopeInterval); nopeInterval = null; }
+    if (emergencyInterval) { clearInterval(emergencyInterval); emergencyInterval = null; }
+    if (localNopeTicker) { clearInterval(localNopeTicker); localNopeTicker = null; }
+    if (localEmergencyTicker) { clearInterval(localEmergencyTicker); localEmergencyTicker = null; }
+    pendingActionData = null;
+    gameStarted = false;
+    lastStateSeqReceived = -1;
+    currentMatchEpoch = 0;
+    if (G) {
+        G.winner = null;
+        G.paused = null;
+        G.pendingNope = null;
+        if (_savedWarmupRoomState) {
+            G.room.maxSlots = _savedWarmupRoomState.maxSlots;
+            G.room.slots = _savedWarmupRoomState.slots;
+            G.room.mode = _savedWarmupRoomState.mode;
+            _savedWarmupRoomState = null;
+        }
+    }
+    const goModal = document.getElementById("gameover-modal");
+    if (goModal) goModal.classList.replace("flex", "hidden");
+    const pModal = document.getElementById("pause-modal");
+    if (pModal) pModal.classList.replace("flex", "hidden");
+    setArenaVisible(false);
+};
+
+function performLeaveRoom() {
+    if (typeof VoiceChat !== "undefined") {
+        VoiceChat.leave(true);
+    }
     setArenaVisible(false);
     if (G && G.isSandboxMode) {
         location.reload();
@@ -2332,7 +2446,32 @@ function leaveRoom() {
     setTimeout(() => location.reload(), 120);
 }
 
-function requestRestart() { sendCommand({ cmd: "RESTART" }); }
+function leaveRoom(skipConfirm = false) {
+    if (window.TournamentClient && window.TournamentClient.isActive()) {
+        if (window.TournamentClient.isInWarmup()) {
+            if (!skipConfirm && typeof openAppConfirm === "function") {
+                openAppConfirm("Bạn có chắc muốn rời trận khởi động để quay về giải đấu?", () => {
+                    window.TournamentClient.exitWarmupBackToLobby();
+                });
+                return;
+            }
+            window.TournamentClient.exitWarmupBackToLobby();
+        } else {
+            window.TournamentClient.leaveTournament(skipConfirm);
+        }
+        return;
+    }
+    if (!skipConfirm && typeof openAppConfirm === "function") {
+        openAppConfirm("Bạn có chắc muốn rời bàn đấu để về sảnh chính?", performLeaveRoom);
+        return;
+    }
+    performLeaveRoom();
+}
+
+function requestRestart() {
+    if (window.TournamentClient && window.TournamentClient.isActive() && !window.TournamentClient.isInWarmup()) return;
+    sendCommand({ cmd: "RESTART" });
+}
 
 // ==================== TRẠNG THÁI GAME ====================
 let G = {
@@ -2350,12 +2489,17 @@ let G = {
         bossType: 1,
         maxSlots: 10,
         botIQ: 400,
+        turnTimerEnabled: false,
+        turnTimerSec: 20,
         deckSizeMode: "compact",
         customDeckCount: 60,
         customCardCounts: null,
         expansions: { imp: true, str: true, bar: true, bonus: true },
         slots: []
     },
+    turnTimerEnabled: false,
+    turnDurationMs: 20000,
+    turnDeadlineAt: 0,
     players: [],
     deckCount: 0,
     discardPile: [],
@@ -2545,6 +2689,8 @@ function initGameHost() {
     }
     lastRenderedHandSignature = "";
     lastOppSignature = "";
+    lastOppAnimTurnId = null;
+    lastOppAnimTableKey = "";
     lastDiscardSignature = "";
     lastBoomSeen = 0;
     lastFxIdSeen = 0;
@@ -2808,6 +2954,14 @@ function initGameHost() {
     G.matchEpoch = Date.now();
     currentMatchEpoch = G.matchEpoch;
     G.paused = null;
+    G.turnTimerEnabled = Boolean(G.room && G.room.turnTimerEnabled && !G.isSandboxMode && !G.isSoloPractice);
+    G.turnDurationMs = Math.max(10, Math.min(120, parseInt(G.room && G.room.turnTimerSec ? G.room.turnTimerSec : 20, 10) || 20)) * 1000;
+    G.turnDeadlineAt = G.turnTimerEnabled ? (Date.now() + G.turnDurationMs) : 0;
+    hostTurnStepSig = "";
+    if (hostTurnTimeoutTimer) {
+        clearTimeout(hostTurnTimeoutTimer);
+        hostTurnTimeoutTimer = null;
+    }
     G.deckCount = hostDeck.length;
     G.discardPile = [];
     G.currentTurn = G.players[0] ? G.players[0].id : 0;
@@ -3036,8 +3190,13 @@ function buildWireState(fullState) {
             mode: fullState.room.mode,
             maxSlots: fullState.room.maxSlots,
             botIQ: fullState.room.botIQ,
-            deckSizeMode: fullState.room.deckSizeMode
+            deckSizeMode: fullState.room.deckSizeMode,
+            turnTimerEnabled: !!fullState.room.turnTimerEnabled,
+            turnTimerSec: fullState.room.turnTimerSec || 20
         } : null,
+        turnTimerEnabled: !!fullState.turnTimerEnabled,
+        turnDurationMs: fullState.turnDurationMs || 20000,
+        turnDeadlineAt: fullState.turnDeadlineAt || 0,
         players: fullState.players,
         deckCount: fullState.deckCount,
         discardPile: fullState.discardPile,
@@ -3085,11 +3244,135 @@ function buildWireState(fullState) {
     return wire;
 }
 
+let hostTurnStepSig = "";
+let hostTurnTimeoutTimer = null;
+
+function computeHostTurnStepSignature() {
+    if (!G || G.winner || (G.paused && G.paused.active)) return "";
+    if (G.pendingNope || (G.coop && G.coop.emergencySave)) return "PAUSED_MODAL";
+    if (G.waitingInsert) return `INS:${G.waitingInsert.playerId}`;
+    if (G.waitingAlter) return `ALT:${G.waitingAlter.playerId}`;
+    if (G.waitingFavor) return `FAV:${G.waitingFavor.victimId}`;
+    if (G.waitingStealPick) return `STL:${G.waitingStealPick.stealerId}`;
+    if (G.waitingDiscardPick) return `DSC:${G.waitingDiscardPick.playerId}`;
+    if (G.waitingSpecialDecision) return `SPD:${G.waitingSpecialDecision.playerId}:${G.waitingSpecialDecision.type}`;
+    if (G.waitingSearch) return `SRC:${G.waitingSearch.playerId}`;
+    if (G.waitingMassContribute && Array.isArray(G.waitingMassContribute.pendingPlayerIds)) {
+        return `MC:${G.waitingMassContribute.pendingPlayerIds.join(",")}`;
+    }
+    if (G.waitingCharityDraws) return `CHR:${G.waitingCharityDraws.playerId}:${G.waitingCharityDraws.remaining}`;
+    return `TURN:${G.currentTurn}:${G.turnsToTake}:${G.discardPile ? G.discardPile.length : 0}:${G.deckCount}`;
+}
+
+function syncHostTurnTimer() {
+    if (!isHost || (window.TournamentClient && window.TournamentClient.isActive && window.TournamentClient.isActive())) {
+        return;
+    }
+    if (!G.turnTimerEnabled || G.winner || (G.paused && G.paused.active)) {
+        G.turnDeadlineAt = 0;
+        hostTurnStepSig = "";
+        if (hostTurnTimeoutTimer) {
+            clearTimeout(hostTurnTimeoutTimer);
+            hostTurnTimeoutTimer = null;
+        }
+        return;
+    }
+    const sig = computeHostTurnStepSignature();
+    if (!sig || sig === "PAUSED_MODAL") {
+        G.turnDeadlineAt = 0;
+        hostTurnStepSig = sig;
+        if (hostTurnTimeoutTimer) {
+            clearTimeout(hostTurnTimeoutTimer);
+            hostTurnTimeoutTimer = null;
+        }
+        return;
+    }
+    const durMs = Math.max(10000, Number(G.turnDurationMs) || 20000);
+    if (sig !== hostTurnStepSig || !G.turnDeadlineAt || G.turnDeadlineAt <= Date.now()) {
+        hostTurnStepSig = sig;
+        G.turnDeadlineAt = Date.now() + durMs;
+        if (hostTurnTimeoutTimer) clearTimeout(hostTurnTimeoutTimer);
+        hostTurnTimeoutTimer = setTimeout(() => {
+            hostTurnTimeoutTimer = null;
+            executeHostTurnTimeoutAction();
+        }, durMs + 150);
+    }
+}
+
+function executeHostTurnTimeoutAction() {
+    if (!isHost || !G.turnTimerEnabled || G.winner || (G.paused && G.paused.active)) return;
+    if (window.TournamentClient && window.TournamentClient.isActive && window.TournamentClient.isActive()) return;
+    if (G.pendingNope || (G.coop && G.coop.emergencySave)) return;
+    if (G.turnDeadlineAt && Date.now() < G.turnDeadlineAt - 100) {
+        const remain = Math.max(150, G.turnDeadlineAt - Date.now());
+        if (hostTurnTimeoutTimer) clearTimeout(hostTurnTimeoutTimer);
+        hostTurnTimeoutTimer = setTimeout(() => {
+            hostTurnTimeoutTimer = null;
+            executeHostTurnTimeoutAction();
+        }, remain);
+        return;
+    }
+
+    hostTurnStepSig = "";
+    if (G.waitingInsert) {
+        handleClientCommand({ cmd: "INSERT_CARD", playerId: G.waitingInsert.playerId, pos: "random" });
+        return;
+    }
+    if (G.waitingAlter) {
+        handleClientCommand({ cmd: "ALTER_DONE", playerId: G.waitingAlter.playerId, newCards: (G.waitingAlter.cards || []).slice() });
+        return;
+    }
+    if (G.waitingFavor) {
+        handleClientCommand({ cmd: "FAVOR_GIVE", victimId: G.waitingFavor.victimId, cardIndex: 0 });
+        return;
+    }
+    if (G.waitingStealPick) {
+        handleClientCommand({ cmd: "STEAL_PICK", stealerId: G.waitingStealPick.stealerId, cardIndex: 0 });
+        return;
+    }
+    if (G.waitingDiscardPick) {
+        handleClientCommand({ cmd: "DISCARD_PICK", playerId: G.waitingDiscardPick.playerId, discardIdx: Math.max(0, (G.discardPile?.length || 1) - 1) });
+        return;
+    }
+    if (G.waitingSpecialDecision) {
+        const sd = G.waitingSpecialDecision;
+        const defaultChoice = sd.type === "DIG_DEEPER"
+            ? "KEEP_FIRST"
+            : (sd.type === "RAISING_HECK" ? "TAKE_HAND" : (sd.type === "ARMAGEDDON_CHOICE" ? "KEEP" : `TARGET_${sd.playerId}`));
+        handleClientCommand({ cmd: "SPECIAL_DECISION", playerId: sd.playerId, choice: defaultChoice });
+        return;
+    }
+    if (G.waitingSearch) {
+        handleClientCommand({ cmd: "SEARCH_PICK", playerId: G.waitingSearch.playerId, pickIdx: 0 });
+        return;
+    }
+    if (G.waitingMassContribute && Array.isArray(G.waitingMassContribute.pendingPlayerIds) && G.waitingMassContribute.pendingPlayerIds.length > 0) {
+        const pid = G.waitingMassContribute.pendingPlayerIds[0];
+        handleClientCommand({ cmd: "MASS_CONTRIBUTE_PICK", playerId: pid, cardIndex: 0 });
+        return;
+    }
+    if (G.waitingCharityDraws) {
+        const actor = getPlayerById(G.waitingCharityDraws.playerId);
+        if (actor && actor.alive) stepCharityCaseDraws(actor);
+        return;
+    }
+    const curP = getPlayerById(G.currentTurn);
+    if (curP && curP.alive) {
+        if (curP.isBot) {
+            scheduleBotTurn(200);
+        } else {
+            G.centerLog = `⏰ <b>Hết giờ đánh lượt!</b> Tự động rút bài cho <b>${curP.name}</b>!`;
+            handleClientCommand({ cmd: "DRAW", playerId: curP.id });
+        }
+    }
+}
+
 function syncState(extraAlert = null, forceFullSecrets = false) {
     G.stateSeq = (G.stateSeq || 0) + 1;
     G.deckCount = hostDeck.length;
     const topCard = hostDeck.length > 0 ? hostDeck[hostDeck.length - 1] : null;
     G.topIsFaceUpImploding = (topCard === "IMPLODING_BOMB_FACEUP");
+    syncHostTurnTimer();
     if (G.gameMode === "coop" && G.coop) {
         G.boss = {
             id: 99,
@@ -3189,6 +3472,8 @@ function handleServerState(data) {
             lastVictimAlertIdSeen = 0;
             lastRenderedHandSignature = "";
             lastOppSignature = "";
+            lastOppAnimTurnId = null;
+            lastOppAnimTableKey = "";
             lastDiscardSignature = "";
             isAnimatingStealFlip = false;
             stealPickSubmitted = false;
@@ -3220,8 +3505,27 @@ function handleServerState(data) {
             ensureLocalEmergencyTicker();
         }
 
-        const foundMe = (G.players || []).find(p => p.clientToken === myClientToken);
-        if (foundMe) myPlayerId = foundMe.id;
+        const nextTableId = (incoming.tournamentTable && incoming.tournamentTable.tableId) ? String(incoming.tournamentTable.tableId) : "";
+        if (isNewEpoch || nextTableId !== spectatePovTableId) {
+            spectatePovTableId = nextTableId;
+            spectatePovPlayerId = null;
+        }
+        const prevMyId = myPlayerId;
+        if (incoming.isTournament && incoming.tournamentSpectating) {
+            myPlayerId = -1;
+            if (!incoming.tournamentTable || !incoming.tournamentTable.spectatorsSeeHands) {
+                spectatePovPlayerId = null;
+            }
+        } else {
+            spectatePovPlayerId = null;
+            const foundMe = (G.players || []).find(p => p.clientToken === myClientToken);
+            if (foundMe) myPlayerId = foundMe.id;
+        }
+        if (!incoming.isTournament && roomWs && roomWs.readyState === WebSocket.OPEN && typeof VoiceChat !== "undefined") {
+            if (isNewEpoch || prevMyId !== myPlayerId) {
+                VoiceChat.refreshJoin();
+            }
+        }
         renderUI();
         if (data.alert && data.alert.playerId === myPlayerId) showGameNotice(data.alert.msg);
     }
@@ -3369,6 +3673,14 @@ function sendTableChat(quickText = null) {
         inputEl.value = "";
     }
 
+    if (window.TournamentClient && window.TournamentClient.isActive() && !window.TournamentClient.isInWarmup()) {
+        window.TournamentClient.sendTableChat(cleanText);
+        if (typeof SoundFX !== "undefined" && typeof SoundFX.cardSnap === "function") {
+            SoundFX.cardSnap();
+        }
+        return;
+    }
+
     const me = getPlayerById(myPlayerId);
     const senderName = me ? me.name : myProfile.name;
     const senderAvatar = me ? me.avatar : myProfile.avatar;
@@ -3414,6 +3726,18 @@ function calcDynamicScreenFitOverlap(cardCount, cardWidthPx = getRenderedCardWid
     return Math.min(8, overlap);
 }
 
+let cardSpacingLevel = parseFloat(typeof localStorage !== "undefined" && localStorage.getItem("meo_no_card_spacing") || "1.0");
+function adjustCardSpacing(delta) {
+    cardSpacingLevel = Math.max(0.5, Math.min(2.5, cardSpacingLevel + delta * 0.25));
+    if (typeof localStorage !== "undefined") {
+        localStorage.setItem("meo_no_card_spacing", cardSpacingLevel.toString());
+    }
+    const valEl = document.getElementById("card-spacing-val");
+    if (valEl) valEl.innerText = cardSpacingLevel.toFixed(2) + "x";
+    lastRenderedHandSignature = "";
+    if (typeof relayoutHandCardsInPlace === "function") relayoutHandCardsInPlace();
+}
+
 function calcHandLayoutMetrics(cardCount, containerEl) {
     const cardW = getRenderedCardWidthPx();
     if (cardCount <= 1) return { overlapPx: 0, needsScroll: false, cardW };
@@ -3423,10 +3747,9 @@ function calcHandLayoutMetrics(cardCount, containerEl) {
         ? containerEl.clientWidth - safePad
         : Math.min(window.innerWidth - safePad, 1280);
     const availW = Math.max(200, measuredW);
-    const idealStep = (availW - cardW) / (cardCount - 1);
-    // Keep generous thumb-friendly visible slice per card on vertical phones!
-    const minStep = isMobilePortrait ? 46 : (window.innerWidth < 1024 ? 36 : 32);
-    if (idealStep < minStep) {
+    const idealStep = ((availW - cardW) / (cardCount - 1)) * cardSpacingLevel;
+    const minStep = (isMobilePortrait ? 46 : 36) * cardSpacingLevel;
+    if (idealStep < minStep || cardSpacingLevel > 1.2 || cardCount > 10) {
         return {
             overlapPx: Math.floor(minStep - cardW),
             needsScroll: true,
@@ -3434,8 +3757,8 @@ function calcHandLayoutMetrics(cardCount, containerEl) {
         };
     }
     return {
-        overlapPx: Math.min(isMobilePortrait ? 6 : 8, Math.floor(idealStep - cardW)),
-        needsScroll: false,
+        overlapPx: Math.min(16, Math.max(-20, Math.floor(idealStep - cardW))),
+        needsScroll: cardSpacingLevel > 1.2,
         cardW
     };
 }
@@ -3484,6 +3807,61 @@ function ensureLocalEmergencyTicker() {
             return;
         }
         updateEmergencyTimerOnly();
+    }, 100);
+}
+
+function updateActiveAvatarTimerRing() {
+    const ringEl = document.getElementById("active-opp-timer-ring");
+    const secEl = document.getElementById("active-opp-timer-sec");
+    if (!G || !G.turnTimerEnabled || !G.turnDeadlineAt || G.winner || (G.paused && G.paused.active)) {
+        if (secEl) secEl.classList.add("hidden");
+        if (ringEl) {
+            ringEl.style.strokeDashoffset = "0";
+            ringEl.style.stroke = ringEl.dataset.baseColor || "#ffd266";
+        }
+        return;
+    }
+    const totalMs = Math.max(1000, Number(G.turnDurationMs) || 20000);
+    const remainMs = Math.max(0, Number(G.turnDeadlineAt) - Date.now());
+    const remainSec = Math.max(0, Math.ceil(remainMs / 1000));
+    const ratio = Math.max(0, Math.min(1, remainMs / totalMs));
+    const offset = ((1 - ratio) * 100).toFixed(2);
+    if (ringEl) {
+        ringEl.style.strokeDashoffset = offset;
+        ringEl.style.stroke = remainSec <= 5
+            ? "#ef4444"
+            : (remainSec <= 8 ? "#f59e0b" : (ringEl.dataset.baseColor || "#ffd266"));
+    }
+    if (secEl) {
+        secEl.classList.remove("hidden", "is-warn", "is-urgent");
+        secEl.textContent = `${remainSec}s`;
+        if (remainSec <= 5) secEl.classList.add("is-urgent");
+        else if (remainSec <= 8) secEl.classList.add("is-warn");
+    }
+}
+
+function ensureOppTimerTicker() {
+    const arenaEl = document.getElementById("pixi-arena");
+    const shouldRun = Boolean(
+        arenaEl && !arenaEl.classList.contains("hidden") &&
+        G && G.turnTimerEnabled && G.turnDeadlineAt && !G.winner && !(G.paused && G.paused.active)
+    );
+    if (!shouldRun) {
+        if (oppTimerTicker) {
+            clearInterval(oppTimerTicker);
+            oppTimerTicker = null;
+        }
+        return;
+    }
+    if (oppTimerTicker) return;
+    oppTimerTicker = setInterval(() => {
+        const el = document.getElementById("pixi-arena");
+        if (!el || el.classList.contains("hidden") || !G || !G.turnTimerEnabled || !G.turnDeadlineAt || G.winner || (G.paused && G.paused.active)) {
+            clearInterval(oppTimerTicker);
+            oppTimerTicker = null;
+            return;
+        }
+        updateActiveAvatarTimerRing();
     }, 100);
 }
 
@@ -3991,12 +4369,17 @@ function renderBossResultModal() {
 
 function renderUI() {
     if (!G.players || G.players.length === 0) return;
-    const meSafe = getPlayerById(myPlayerId) || G.players[0];
+    const isSpectating = !!(G && G.tournamentSpectating);
+    const meSafe = isSpectating ? null : (getPlayerById(myPlayerId) || G.players[0]);
 
     const roleBadge = document.getElementById("my-role-badge");
-    if (roleBadge && meSafe) {
-        const modeTag = G.isSandboxMode ? " 🛠️" : (G.gameMode === "coop" ? " ⚔️" : (G.isSoloPractice ? " 🎯" : ""));
-        roleBadge.innerText = `${meSafe.avatar} ${meSafe.name}${modeTag}`;
+    if (roleBadge) {
+        if (isSpectating) {
+            roleBadge.innerText = "👁️ Khán giả";
+        } else if (meSafe) {
+            const modeTag = G.isSandboxMode ? " 🛠️" : (G.gameMode === "coop" ? " ⚔️" : (G.isSoloPractice ? " 🎯" : ""));
+            roleBadge.innerText = `${meSafe.avatar} ${meSafe.name}${modeTag}`;
+        }
     }
 
     // Ẩn / hiện bảng điều khiển Sandbox chỉ trong chế độ Test
@@ -4045,7 +4428,7 @@ function renderUI() {
     }
 
     const goModal = document.getElementById("gameover-modal");
-    if (G.winner) {
+    if (G.winner && !G.isTournament) {
         if (G.gameMode === "coop") {
             goModal.classList.replace("flex", "hidden");
             renderBossResultModal();
@@ -4067,7 +4450,7 @@ function renderUI() {
 
     const { aliveRing, turnDistMap } = getOrderedAliveTurnRing();
     const nextAlivePlayer = aliveRing.length > 1 ? aliveRing[1] : null;
-    const isLargeRoom = G.players.length >= 10;
+    const isLargeRoom = !G.isTournament && G.players.length > 10;
 
     if (G.paused && G.paused.active && !G.winner) {
         banner.innerText = "⏸ Trận đấu đang tạm dừng · Chờ người chơi hoặc Chủ phòng";
@@ -4130,12 +4513,57 @@ function renderUI() {
         if (showTopRoster) topRosterCount.innerText = `${aliveCountTop}/${G.players.length}`;
     }
 
-    const oppSig = (isPhonePortrait ? "P" : (isCompactViewport ? "M" : (isXlDesktop ? "XL" : "LG"))) + "|" + myPlayerId + "|" + G.currentTurn + "|" + (Array.isArray(G.recentTurnIds) ? G.recentTurnIds.join(",") : "") + "|" + G.turnsToTake + "|" + G.direction + "|" + G.coneHolder + "|" + G.gameMode + "|" + !!G.sandboxXRay + "|" + (G.antiShuffleBanForPlayerId ?? "") + "|" +
+    const povEligible = canSpectatePlayerPov();
+    if (!povEligible && spectatePovPlayerId !== null) {
+        spectatePovPlayerId = null;
+    }
+    const povPlayer = (povEligible && spectatePovPlayerId !== null) ? getPlayerById(spectatePovPlayerId) : null;
+    if (spectatePovPlayerId !== null && !povPlayer) {
+        spectatePovPlayerId = null;
+    }
+
+    const oppSig = (isPhonePortrait ? "P" : (isCompactViewport ? "M" : (isXlDesktop ? "XL" : "LG"))) + "|" + (G.tournamentTableId || "") + "|" + myPlayerId + "|" + (povPlayer ? povPlayer.id : "NONE") + "|" + (povEligible ? 1 : 0) + "|" + G.currentTurn + "|" + (Array.isArray(G.recentTurnIds) ? G.recentTurnIds.join(",") : "") + "|" + G.turnsToTake + "|" + G.direction + "|" + G.coneHolder + "|" + G.gameMode + "|" + !!G.sandboxXRay + "|" + (G.antiShuffleBanForPlayerId ?? "") + "|" + !!G.winner + "|" + !!(G.paused && G.paused.active) + "|" + !!G.turnTimerEnabled + "|" + !!G.turnDeadlineAt + "|" +
         G.players.map(p => `${p.id}:${p.alive}:${p.hand.length}:${G.sandboxXRay ? p.hand.join(',') : ''}:${p.thinking}:${p.hasCrown}:${p.crownStash.length}:${p.cursed}:${p.takeThatFrom}:${p.markedCard}:${p.barkingFaceUp}:${p.timebombTurnsLeft || 0}:${(p.annoyedLocks || []).length}:${p.personaTitle || ''}:${!!p.disconnected}:${!!p.tempBotTakeover}`).join(";");
 
     if (oppSig !== lastOppSignature) {
         lastOppSignature = oppSig;
         const oppArea = document.getElementById("opponents-area");
+
+        const prevAnimTurnId = lastOppAnimTurnId;
+        const currentAnimTableKey = `${G.tournamentTableId || ""}|${G.players.length}`;
+        const prefersReducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const shouldRunTurnSlide = Boolean(
+            !prefersReducedMotion &&
+            prevAnimTurnId !== null &&
+            prevAnimTurnId !== G.currentTurn &&
+            lastOppAnimTableKey === currentAnimTableKey &&
+            oppArea && oppArea.children.length > 0
+        );
+        const prevRingRects = new Map();
+        let prevGhostCandidate = null;
+        if (shouldRunTurnSlide) {
+            oppArea.querySelectorAll(".opp-medallion[data-player-id]").forEach(el => {
+                const pid = el.dataset.playerId;
+                const ringEl = el.querySelector(".opp-ring-box") || el;
+                const rect = ringEl.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    prevRingRects.set(pid, rect);
+                }
+            });
+            if (isLargeRoom) {
+                const firstPast = oppArea.querySelector(".opp-medallion.is-rail.is-past-turn[data-player-id]");
+                if (firstPast) {
+                    const gRect = firstPast.getBoundingClientRect();
+                    if (gRect.width > 0 && gRect.height > 0) {
+                        prevGhostCandidate = {
+                            playerId: firstPast.dataset.playerId,
+                            html: firstPast.outerHTML,
+                            rect: gRect
+                        };
+                    }
+                }
+            }
+        }
 
         const OPP_RING_PALETTE = [
             { color: "#e08236", glow: "rgba(224, 130, 54, 0.80)" },
@@ -4151,18 +4579,18 @@ function renderUI() {
         const SELF_RING = { color: "#4ade80", glow: "rgba(74, 222, 128, 0.78)" };
 
         const buildPlayerBadgesHtml = (p) => {
-            let badges = "";
-            if (p.disconnected && !p.tempBotTakeover && p.alive) badges += `<span class="text-[#fca5a5]" title="Đã mất kết nối">🔌</span>`;
-            if (p.tempBotTakeover && p.alive) badges += `<span class="text-[#c4b5fd]" title="Bot đang đánh hộ">🤖</span>`;
-            if (G.coneHolder === p.id) badges += `<span title="Vòng cổ xấu hổ">📡</span>`;
-            if (p.hasCrown) badges += `<span title="Tháp Quyền Lực">👑${p.crownStash.length}</span>`;
-            if (p.cursed) badges += `<span title="Mù Bài">🍑</span>`;
-            if (p.takeThatFrom !== null) badges += `<span title="Bẫy Của Tao Nhé">🧲</span>`;
-            if (p.barkingFaceUp) badges += `<span title="Đang lộ Mèo Sủa">🐶</span>`;
-            if ((p.timebombTurnsLeft || 0) > 0) badges += `<span class="font-mono text-[#fca5a5] font-extrabold" title="Bom Hẹn Giờ">⏱️${p.timebombTurnsLeft}</span>`;
-            if (Array.isArray(p.annoyedLocks) && p.annoyedLocks.length > 0) badges += `<span class="font-mono text-[#f9a8d4] font-bold" title="Bài bị khóa">🔒${p.annoyedLocks.length}</span>`;
-            if (G.antiShuffleBanForPlayerId === p.id) badges += `<span title="Cấm Xào Bài lượt này">🚫🔀</span>`;
-            return badges;
+            const items = [];
+            if (p.disconnected && !p.tempBotTakeover && p.alive) items.push(`<span class="opp-status-item text-[#fca5a5]" title="Đã mất kết nối">🔌</span>`);
+            if (p.tempBotTakeover && p.alive) items.push(`<span class="opp-status-item text-[#c4b5fd]" title="Bot đang đánh hộ">🤖</span>`);
+            if (G.coneHolder === p.id) items.push(`<span class="opp-status-item" title="Vòng cổ xấu hổ">📡</span>`);
+            if (p.hasCrown) items.push(`<span class="opp-status-item text-[#fde047]" title="Tháp Quyền Lực">👑${p.crownStash.length}</span>`);
+            if (p.cursed) items.push(`<span class="opp-status-item" title="Mù Bài">🍑</span>`);
+            if (p.takeThatFrom !== null) items.push(`<span class="opp-status-item" title="Bẫy Của Tao Nhé">🧲</span>`);
+            if (p.barkingFaceUp) items.push(`<span class="opp-status-item" title="Đang lộ Mèo Sủa">🐶</span>`);
+            if ((p.timebombTurnsLeft || 0) > 0) items.push(`<span class="opp-status-item font-mono text-[#fca5a5] font-extrabold" title="Bom Hẹn Giờ">⏱️ ${p.timebombTurnsLeft}</span>`);
+            if (Array.isArray(p.annoyedLocks) && p.annoyedLocks.length > 0) items.push(`<span class="opp-status-item font-mono text-[#f9a8d4] font-extrabold" title="Bài bị khóa">🔒 ${p.annoyedLocks.length}</span>`);
+            if (G.antiShuffleBanForPlayerId === p.id) items.push(`<span class="opp-status-item" title="Cấm Xào Bài lượt này">🚫🔀</span>`);
+            return items.join("");
         };
 
         const buildXrayStripHtml = (p, isMe) => {
@@ -4189,38 +4617,44 @@ function renderUI() {
             const isCompact = !!opts.compact;
             const isRail = !!opts.isRail;
             const isSubdued = !!opts.subdued;
+            const isPovSelected = povEligible && p.id === spectatePovPlayerId;
             const seatIdx = Math.max(0, G.players.findIndex(x => x.id === p.id));
-            const palette = (isPast || isSubdued)
+            const palette = !p.alive
                 ? MUTED_RING
                 : (isMe ? SELF_RING : OPP_RING_PALETTE[seatIdx % OPP_RING_PALETTE.length]);
 
             const badges = isPast ? "" : buildPlayerBadgesHtml(p);
             const xrayStrip = isPast ? "" : buildXrayStripHtml(p, isMe);
             const markedHtml = (!isPast && p.markedCard)
-                ? `<span class="text-[#fca5a5] font-extrabold truncate">👁️${CARD_INFO[p.markedCard]?.vnName || p.markedCard}</span>`
+                ? `<span class="opp-status-item text-[#fca5a5] font-extrabold">👁️ ${CARD_INFO[p.markedCard]?.vnName || p.markedCard}</span>`
                 : "";
 
             const rawName = isMe ? "Bạn" : escapeChatHtml(p.name);
-            const titleTooltip = isPast
-                ? `${rawName} · Đã đi ${opts.pastAgo || 1} lượt trước`
-                : (isCurrent ? `${rawName} · Đang đi lượt` : (isNext ? `${rawName} · Kế tiếp` : rawName));
+            const titleTooltip = povEligible
+                ? `${rawName} · Bấm để xem hiệu ứng & bài trên tay (POV)`
+                : `${rawName} · Bấm để xem chi tiết hiệu ứng trạng thái`;
             const countDisplay = p.alive ? p.hand.length : "💀";
+            const voiceBadgeHtml = (typeof VoiceChat !== "undefined" && typeof VoiceChat.getBadgeHtml === "function")
+                ? VoiceChat.getBadgeHtml(p)
+                : "";
             const multBadgeHtml = (isCurrent && G.turnsToTake > 1)
-                ? `<span class="opp-turn-mult-badge tabular-nums" title="Phải gánh ${G.turnsToTake} lượt">×${G.turnsToTake}</span>`
+                ? `<span class="opp-turn-mult-badge ${voiceBadgeHtml ? 'has-voice-badge' : ''} tabular-nums" title="Phải gánh ${G.turnsToTake} lượt">×${G.turnsToTake}</span>`
                 : "";
             const thinkingBadgeHtml = (!isPast)
                 ? `<span class="opp-think-slot ${p.thinking ? '' : 'hidden'}" title="Đang tính bài">💭</span>`
+                : "";
+            const povEyeBadgeHtml = isPovSelected
+                ? `<span class="opp-pov-eye-badge" title="Đang xem bài">👁️</span>`
                 : "";
             const statusMicroHtml = (badges || markedHtml)
                 ? `<div class="opp-status-micro">${badges}${markedHtml}</div>`
                 : "";
 
-            const domId = isPast
-                ? `rail-past-node-${p.id}`
-                : (isMe ? `rail-self-node-${p.id}` : `player-node-${p.id}`);
+            const domId = isPast ? `rail-past-node-${p.id}` : `player-node-${p.id}`;
 
             const arcStyle = opts.arcY ? `--arc-y: ${opts.arcY}px;` : "";
             const styleAttr = `--opp-ring-color: ${palette.color}; --opp-ring-glow: ${palette.glow}; ${arcStyle}`;
+            const isSpeakingNow = Boolean(typeof VoiceChat !== "undefined" && typeof VoiceChat.isSpeaking === "function" && VoiceChat.isSpeaking(p));
             const cls = [
                 "opp-medallion",
                 isCompact ? "is-compact" : "",
@@ -4231,24 +4665,54 @@ function renderUI() {
                 isUpcoming ? "is-upcoming" : "",
                 isSubdued ? "is-subdued" : "",
                 isMe ? "is-self-rail" : "",
+                povEligible ? "is-pov-clickable" : "",
+                isPovSelected ? "is-pov-selected" : "",
+                isSpeakingNow ? "is-voice-speaking" : "",
                 p.thinking && !isPast ? "is-thinking" : "",
                 !p.alive ? "is-dead" : ""
             ].filter(Boolean).join(" ");
 
+            const showLiveTimer = Boolean(isCurrent && !isPast && G.turnTimerEnabled && G.turnDeadlineAt && !G.winner && !(G.paused && G.paused.active));
+            const totalMs = Math.max(1000, Number(G.turnDurationMs) || 20000);
+            const remainMs = showLiveTimer ? Math.max(0, Number(G.turnDeadlineAt) - Date.now()) : totalMs;
+            const remainSec = showLiveTimer ? Math.max(0, Math.ceil(remainMs / 1000)) : 0;
+            const ringOffset = showLiveTimer ? (((1 - Math.max(0, Math.min(1, remainMs / totalMs))) * 100).toFixed(2)) : "0";
+            const ringStroke = showLiveTimer
+                ? (remainSec <= 5 ? "#ef4444" : (remainSec <= 8 ? "#f59e0b" : palette.color))
+                : palette.color;
+            const timerPillCls = remainSec <= 5 ? "is-urgent" : (remainSec <= 8 ? "is-warn" : "");
+            const timerPillHtml = showLiveTimer
+                ? `<span id="active-opp-timer-sec" class="opp-timer-sec-pill ${timerPillCls}">${remainSec}s</span>`
+                : "";
+
+            const railRole = isPast ? "past" : (isCurrent ? "current" : (isNext ? "next" : (isUpcoming ? "upcoming" : "pinned")));
+
             return `
-                <div id="${domId}" style="${styleAttr}" class="${cls}" title="${titleTooltip}">
+                <div id="${domId}" data-player-id="${p.id}" data-rail-role="${railRole}" style="${styleAttr}" class="${cls}" title="${titleTooltip}">
                     <div class="opp-medallion-name">${rawName}</div>
                     <div class="opp-ring-box">
                         <svg class="opp-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
-                            <circle cx="50" cy="50" r="44" fill="none" stroke="#111015" stroke-width="9"/>
-                            <path d="M 57.64 6.67 A 44 44 0 0 1 84.67 77.09" fill="none" stroke="var(--opp-ring-color)" stroke-width="5.5" stroke-linecap="butt"/>
-                            <path d="M 69.29 89.55 A 44 44 0 1 1 42.36 6.67" fill="none" stroke="var(--opp-ring-color)" stroke-width="5.5" stroke-linecap="butt"/>
+                            <circle cx="50" cy="50" r="44" fill="none" stroke="#111015" stroke-width="8.5"/>
+                            <circle ${isCurrent && !isPast ? 'id="active-opp-timer-ring"' : ''}
+                                    data-base-color="${palette.color}"
+                                    cx="50" cy="50" r="44" fill="none"
+                                    stroke="${ringStroke}"
+                                    stroke-width="${isCurrent && !isPast ? '6.5' : '5.5'}"
+                                    stroke-linecap="round"
+                                    pathLength="100"
+                                    stroke-dasharray="100"
+                                    stroke-dashoffset="${ringOffset}"
+                                    transform="rotate(-90 50 50)"
+                                    class="${showLiveTimer ? 'opp-timer-arc is-live-timer' : ''}"/>
                         </svg>
                         <div class="opp-avatar-disc">
                             <span class="opp-avatar-glyph">${p.avatar}</span>
                         </div>
+                        ${povEyeBadgeHtml}
                         ${thinkingBadgeHtml}
+                        ${voiceBadgeHtml}
                         ${multBadgeHtml}
+                        ${timerPillHtml}
                         <span class="opp-count-orb ${!p.alive ? 'is-dead' : ''}">${countDisplay}</span>
                     </div>
                     ${statusMicroHtml}
@@ -4293,7 +4757,22 @@ function renderUI() {
             const shownUpcoming = upcomingPool.slice(0, maxUpcoming);
             const hiddenCount = Math.max(0, upcomingPool.length - shownUpcoming.length);
 
+            const shownIds = new Set();
+            pastPlayers.forEach(pp => shownIds.add(pp.id));
+            if (activeNode) shownIds.add(activeNode.id);
+            shownUpcoming.forEach(up => shownIds.add(up.id));
+
             const railItems = [];
+            const mePlayer = getPlayerById(myPlayerId);
+            if (mePlayer && !shownIds.has(mePlayer.id)) {
+                railItems.push(renderOpponentMedallionHtml(mePlayer, {
+                    isRail: true,
+                    compact: true,
+                    subdued: !mePlayer.alive
+                }));
+                railItems.push(`<span class="text-[#fff8ea]/30 px-1 text-xs font-extrabold select-none">|</span>`);
+            }
+
             pastPlayers.forEach((pp, idx) => {
                 const pastAgo = pastPlayers.length - idx;
                 railItems.push(renderOpponentMedallionHtml(pp, {
@@ -4346,23 +4825,23 @@ function renderUI() {
             const mySeatIdx = G.players.findIndex(p => p.id === myPlayerId);
             const orderedOpponents = [];
             if (mySeatIdx >= 0) {
-                for (let offset = 1; offset < totalP; offset++) {
+                for (let offset = 0; offset < totalP; offset++) {
                     const p = G.players[(mySeatIdx + offset) % totalP];
-                    if (p && p.id !== myPlayerId) orderedOpponents.push(p);
+                    if (p) orderedOpponents.push(p);
                 }
             } else {
                 orderedOpponents.push(...G.players);
             }
 
             const oppCount = orderedOpponents.length;
-            const isDenseDesktop = !isCompactViewport && oppCount >= 6;
+            const isDenseDesktop = !isCompactViewport && oppCount >= 7;
             const useCompactMedallion = isPhonePortrait || isDenseDesktop || (isCompactViewport && oppCount >= 5);
             const useScrollStrip = (isPhonePortrait && oppCount >= 4) || (isCompactViewport && oppCount >= 5);
             const nextAliveId = nextAlivePlayer ? nextAlivePlayer.id : null;
             const isCcw = G.direction === -1;
 
             const getArcY = (idx) => {
-                if (!isCompactViewport && oppCount >= 3 && oppCount <= 5) {
+                if (!isCompactViewport && oppCount >= 3 && oppCount <= 6) {
                     const mid = (oppCount - 1) / 2;
                     const norm = Math.abs(idx - mid) / Math.max(1, mid);
                     return Math.round(norm * norm * 12);
@@ -4374,9 +4853,11 @@ function renderUI() {
             orderedOpponents.forEach((p, idx) => {
                 const arcY = getArcY(idx);
                 const isCur = p.id === G.currentTurn;
+                const isNxt = nextAliveId !== null && p.id === nextAliveId;
                 oppParts.push(renderOpponentMedallionHtml(p, {
                     isCurrent: isCur,
-                    subdued: oppCount >= 6 && !isCur && p.id !== nextAliveId,
+                    isNext: isNxt,
+                    subdued: oppCount >= 7 && !isCur && !isNxt,
                     compact: useCompactMedallion,
                     arcY
                 }));
@@ -4384,7 +4865,7 @@ function renderUI() {
                 if (idx < oppCount - 1) {
                     const rightP = orderedOpponents[idx + 1];
                     const avgArcY = Math.round((arcY + getArcY(idx + 1)) / 2);
-                    const isPathToNext = nextAliveId !== null && nextAliveId !== myPlayerId && (
+                    const isPathToNext = nextAliveId !== null && (
                         isCcw ? rightP.id === G.currentTurn : p.id === G.currentTurn
                     );
                     const hasDeadAdjacent = !p.alive || !rightP.alive;
@@ -4414,11 +4895,178 @@ function renderUI() {
             }
         }
 
+        lastOppAnimTurnId = G.currentTurn;
+        lastOppAnimTableKey = currentAnimTableKey;
+
+        if (shouldRunTurnSlide) {
+            if (oppAnimCleanupTimer) {
+                clearTimeout(oppAnimCleanupTimer);
+                oppAnimCleanupTimer = null;
+            }
+            const animResetEls = [];
+            if (isLargeRoom) {
+                const railEl = oppArea.querySelector("#turn-track-rail");
+                const newDock = oppArea.querySelector(".turn-rail-dock");
+                const visibleAfterIds = new Set();
+                oppArea.querySelectorAll(".opp-medallion[data-player-id]").forEach(el => {
+                    const pid = el.dataset.playerId;
+                    visibleAfterIds.add(pid);
+                    const nextRingEl = el.querySelector(".opp-ring-box") || el;
+                    const nextRect = nextRingEl.getBoundingClientRect();
+                    const prevRect = prevRingRects.get(pid);
+                    if (prevRect && nextRect.width > 0) {
+                        const dx = (prevRect.left + prevRect.width / 2) - (nextRect.left + nextRect.width / 2);
+                        const dy = (prevRect.top + prevRect.height / 2) - (nextRect.top + nextRect.height / 2);
+                        const sc = Math.max(0.68, Math.min(1.42, prevRect.width / Math.max(1, nextRect.width)));
+                        if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5 || Math.abs(sc - 1) > 0.04) {
+                            el.style.transition = "none";
+                            el.style.transformOrigin = "center center";
+                            el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+                            animResetEls.push(el);
+                        }
+                    } else {
+                        const enterX = el.classList.contains("is-past-turn") ? -36 : 44;
+                        el.style.transition = "none";
+                        el.style.opacity = "0";
+                        el.style.transform = `translate3d(${enterX}px, 0, 0) scale(0.88)`;
+                        animResetEls.push(el);
+                    }
+                    if (el.classList.contains("is-active-turn")) {
+                        el.classList.add("is-turn-entering");
+                        animResetEls.push(el);
+                    }
+                });
+                if (railEl) {
+                    railEl.querySelectorAll(".turn-rail-arrow, .turn-rail-more-btn").forEach(el => {
+                        el.style.transition = "none";
+                        el.style.opacity = "0.45";
+                        el.style.transform = "translate3d(24px, 0, 0)";
+                        animResetEls.push(el);
+                    });
+                }
+                let ghostEl = null;
+                if (prevGhostCandidate && !visibleAfterIds.has(prevGhostCandidate.playerId) && newDock) {
+                    const newDockRect = newDock.getBoundingClientRect();
+                    const wrap = document.createElement("div");
+                    wrap.innerHTML = prevGhostCandidate.html.trim();
+                    ghostEl = wrap.firstElementChild;
+                    if (ghostEl) {
+                        ghostEl.removeAttribute("id");
+                        ghostEl.classList.add("opp-rail-ghost-exit");
+                        ghostEl.style.left = `${(prevGhostCandidate.rect.left - newDockRect.left).toFixed(1)}px`;
+                        ghostEl.style.top = `${(prevGhostCandidate.rect.top - newDockRect.top).toFixed(1)}px`;
+                        ghostEl.style.width = `${prevGhostCandidate.rect.width.toFixed(1)}px`;
+                        ghostEl.style.transition = "none";
+                        ghostEl.style.transform = "translate3d(0, 0, 0) scale(1)";
+                        ghostEl.style.opacity = "0.48";
+                        newDock.appendChild(ghostEl);
+                    }
+                }
+                void oppArea.offsetWidth;
+                requestAnimationFrame(() => {
+                    animResetEls.forEach(el => {
+                        if (!el.isConnected) return;
+                        el.style.transition = "transform 390ms cubic-bezier(0.22, 1, 0.36, 1), opacity 310ms ease";
+                        el.style.transform = "translate3d(0, 0, 0) scale(1)";
+                        el.style.opacity = "";
+                    });
+                    if (ghostEl && ghostEl.isConnected) {
+                        ghostEl.style.transition = "transform 290ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease";
+                        ghostEl.style.transform = "translate3d(-46px, 0, 0) scale(0.86)";
+                        ghostEl.style.opacity = "0";
+                    }
+                });
+                oppAnimCleanupTimer = setTimeout(() => {
+                    animResetEls.forEach(el => {
+                        if (!el.isConnected) return;
+                        el.style.transition = "";
+                        el.style.transform = "";
+                        el.style.transformOrigin = "";
+                        el.style.opacity = "";
+                        el.classList.remove("is-turn-entering");
+                    });
+                    if (ghostEl && ghostEl.isConnected) ghostEl.remove();
+                }, 440);
+            } else {
+                const prevActiveRect = prevRingRects.get(String(prevAnimTurnId));
+                const prevNodeAfter = oppArea.querySelector(`.opp-medallion[data-player-id="${prevAnimTurnId}"]`);
+                const nextNodeAfter = oppArea.querySelector(`.opp-medallion[data-player-id="${G.currentTurn}"]`);
+                const prevRingAfter = prevNodeAfter ? prevNodeAfter.querySelector(".opp-ring-box") : null;
+                const nextRingAfter = nextNodeAfter ? nextNodeAfter.querySelector(".opp-ring-box") : null;
+                const oppRect = oppArea.getBoundingClientRect();
+
+                if (prevRingAfter) {
+                    prevRingAfter.style.transition = "none";
+                    prevRingAfter.style.transform = "scale(1.16)";
+                    animResetEls.push(prevRingAfter);
+                }
+                if (nextRingAfter) {
+                    nextRingAfter.style.transition = "none";
+                    nextRingAfter.style.transform = "scale(0.88)";
+                    animResetEls.push(nextRingAfter);
+                    if (nextNodeAfter) {
+                        nextNodeAfter.classList.add("is-turn-entering");
+                        animResetEls.push(nextNodeAfter);
+                    }
+                }
+
+                let cometEl = null;
+                if (prevActiveRect && nextRingAfter && oppRect.width > 0) {
+                    const nextActiveRect = nextRingAfter.getBoundingClientRect();
+                    const startX = (prevActiveRect.left + prevActiveRect.width / 2) - oppRect.left + oppArea.scrollLeft;
+                    const startY = (prevActiveRect.top + prevActiveRect.height / 2) - oppRect.top;
+                    const endX = (nextActiveRect.left + nextActiveRect.width / 2) - oppRect.left + oppArea.scrollLeft;
+                    const endY = (nextActiveRect.top + nextActiveRect.height / 2) - oppRect.top;
+                    const dx = endX - startX;
+                    const dy = endY - startY;
+                    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+                        cometEl = document.createElement("div");
+                        cometEl.className = `opp-turn-slide-comet ${dx < 0 ? "is-moving-left" : ""}`;
+                        cometEl.style.left = `${startX.toFixed(1)}px`;
+                        cometEl.style.top = `${startY.toFixed(1)}px`;
+                        cometEl.style.transform = "translate3d(0, 0, 0) scale(0.9)";
+                        cometEl.style.opacity = "0.95";
+                        oppArea.appendChild(cometEl);
+                        void cometEl.offsetWidth;
+                        requestAnimationFrame(() => {
+                            if (!cometEl || !cometEl.isConnected) return;
+                            cometEl.style.transition = "transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 360ms ease";
+                            cometEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1.25)`;
+                            cometEl.style.opacity = "0";
+                        });
+                    }
+                }
+
+                void oppArea.offsetWidth;
+                requestAnimationFrame(() => {
+                    if (prevRingAfter && prevRingAfter.isConnected) {
+                        prevRingAfter.style.transition = "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)";
+                        prevRingAfter.style.transform = "";
+                    }
+                    if (nextRingAfter && nextRingAfter.isConnected) {
+                        nextRingAfter.style.transition = "transform 360ms cubic-bezier(0.22, 1, 0.36, 1)";
+                        nextRingAfter.style.transform = "";
+                    }
+                });
+                oppAnimCleanupTimer = setTimeout(() => {
+                    animResetEls.forEach(el => {
+                        if (!el.isConnected) return;
+                        el.style.transition = "";
+                        el.style.transform = "";
+                        el.classList.remove("is-turn-entering");
+                    });
+                    if (cometEl && cometEl.isConnected) cometEl.remove();
+                }, 420);
+            }
+        }
+
         const openRosterModal = document.getElementById("players-roster-modal");
         if (openRosterModal && !openRosterModal.classList.contains("hidden")) {
             renderPlayersRosterList();
         }
     }
+    updateActiveAvatarTimerRing();
+    ensureOppTimerTicker();
 
     if (Array.isArray(G.victimAlerts) && G.victimAlerts.length > 0) {
         G.victimAlerts.forEach(a => {
@@ -4466,50 +5114,92 @@ function renderUI() {
         }
     }
 
-    const me = meSafe;
-    const myBadges = [];
-    if (G.coneHolder === me.id) myBadges.push("📡 Đang đeo Vòng Cổ Xấu Hổ");
-    if (me.hasCrown) myBadges.push(`👑 Vương Miện Bảo Vệ (${me.crownStash.length} lá)`);
-    if (me.cursed) myBadges.push("🍑 Đang bị Mù Bài");
-    if ((me.blindCardsCount || 0) > 0 && !me.cursed) myBadges.push(`🌫️ Ám Khí Đỉnh Bài (Mù ${me.blindCardsCount} lá cuối)`);
-    if (me.takeThatFrom !== null) myBadges.push("🧲 Đang dính bẫy Của Tao Nhé");
-    if (me.barkingFaceUp) myBadges.push("🐶 Đang có Mèo Sủa lật ngửa trước mặt");
-    const hasTbDefuseNow = me.alive && countUnlockedCard(me, "TIMEBOMB_DEFUSE") > 0;
-    const hasGodcatDefuseNow = me.alive && countUnlockedCard(me, "GODCAT") > 0;
-    const myTbTurns = me.timebombTurnsLeft || 0;
-    if (myTbTurns > 0) {
-        if (hasTbDefuseNow) {
-            myBadges.push(`⏱️💣 Dính Bom Hẹn Giờ (còn ${myTbTurns} lượt) — Bấm nút Gỡ hoặc lá Gỡ Bom Hẹn Giờ!`);
-        } else if (hasGodcatDefuseNow) {
-            myBadges.push(`⏱️💣 Dính Bom Hẹn Giờ (còn ${myTbTurns} lượt) — Bấm nút Gỡ hoặc bấm lá ✨ Thần Mèo để hóa Gỡ Bom!`);
-        } else {
-            myBadges.push(`⏱️💣 Dính Timebomb Kitten (Nổ sau ${myTbTurns} lượt!)`);
-        }
+    const turnCounterEl = document.getElementById("table-turn-counter");
+    if (turnCounterEl) {
+        turnCounterEl.innerText = `Lượt: ${G.turnCount || 1}`;
     }
-    if (myTbTurns > 0 && window._lastNotifiedTimebombTurns !== myTbTurns) {
-        window._lastNotifiedTimebombTurns = myTbTurns;
-        if (hasGodcatDefuseNow && !hasTbDefuseNow && !G.winner) {
-            showGameNotice("✨ Bạn đang giữ Thần Mèo khi dính Bom Hẹn Giờ! Bấm nút [Dùng Thần Mèo Gỡ Bom Hẹn Giờ] hoặc bấm thẳng vào lá Thần Mèo để đổi chức năng gỡ ngay (hoặc Thần Mèo sẽ tự hóa Gỡ Bom ở lượt cuối)!", 5800);
-        }
-    } else if (myTbTurns === 0) {
-        window._lastNotifiedTimebombTurns = 0;
+    const cardSpacingValEl = document.getElementById("card-spacing-val");
+    if (cardSpacingValEl && !cardSpacingValEl.dataset.init) {
+        cardSpacingValEl.dataset.init = "1";
+        cardSpacingValEl.innerText = cardSpacingLevel.toFixed(2) + "x";
     }
-    if (Array.isArray(me.annoyedLocks) && me.annoyedLocks.length > 0) myBadges.push(`🔒 Đang bị khóa ${me.annoyedLocks.length} lá bài`);
-    if (G.antiShuffleBanForPlayerId === me.id) myBadges.push("🚫🔀 Bị cấm dùng Xào Bài lượt này");
-    if (G.coop && G.coop.noEscapeLockRounds > 0) myBadges.push("☢️🔒 Đang khóa bài Né Lượt (1 vòng)");
-    if (G.coop && Array.isArray(G.coop.decoyProtectedIds) && G.coop.decoyProtectedIds.includes(me.id)) myBadges.push("🎭 Đang Tàng Hình (Nghi Binh)");
-    if (isMyReinforceTurn) myBadges.push("⚡ Đang được Đánh Hộ 1 lá cho đồng đội");
-    document.getElementById("my-status-badges").innerHTML = myBadges.map(b => `<span class="bg-[#f9e4ad] px-2.5 py-1 rounded-sm border-2 border-[#1b1714] shadow-[2px_2px_0_#1b1714] text-[#1b1714]">${b}</span>`).join("");
 
-    const disarmBtn = document.getElementById("disarm-timebomb-btn");
-    if (disarmBtn) {
-        const canDisarmNow = me.alive && myTbTurns > 0 && (hasTbDefuseNow || hasGodcatDefuseNow) && !G.winner;
-        if (canDisarmNow) {
-            disarmBtn.innerText = hasTbDefuseNow
-                ? "⏱️✂️ Gỡ Bom Hẹn Giờ!"
-                : "✨✂️ Dùng Thần Mèo Gỡ Bom Hẹn Giờ!";
+    const me = meSafe;
+    const showPovHand = Boolean(povEligible && povPlayer);
+    const showHandDock = Boolean((!isSpectating && me) || showPovHand);
+    const arenaRootEl = document.getElementById("pixi-arena");
+    if (arenaRootEl) arenaRootEl.classList.toggle("is-spectating", !showHandDock);
+    const handDockEl = document.querySelector(".hand-dock");
+    if (!showHandDock) {
+        if (handDockEl) handDockEl.classList.add("hidden");
+        const handArea = document.getElementById("hand-area");
+        if (handArea) {
+            handArea.classList.remove("is-pov-readonly");
+            handArea.innerHTML = "";
         }
-        disarmBtn.classList.toggle("hidden", !canDisarmNow);
+        lastRenderedHandSignature = "__SPECTATING__";
+        const badgesEl = document.getElementById("my-status-badges");
+        if (badgesEl) badgesEl.innerHTML = "";
+        const disarmBtn = document.getElementById("disarm-timebomb-btn");
+        if (disarmBtn) disarmBtn.classList.add("hidden");
+    } else if (showPovHand) {
+        if (handDockEl) handDockEl.classList.remove("hidden");
+        const povBadges = [
+            `<span class="bg-[#0284c7] text-[#fffaf0] px-2.5 py-1 rounded-sm border-2 border-[#1b1714] shadow-[2px_2px_0_#1b1714]">👁️ POV: ${povPlayer.avatar || "😺"} ${escapeChatHtml(povPlayer.name)}${!povPlayer.alive ? " (💀)" : ""} · ${povPlayer.hand.length} lá</span>`
+        ];
+        if (G.coneHolder === povPlayer.id) povBadges.push(`<span class="bg-[#f9e4ad] px-2 py-1 rounded-sm border-2 border-[#1b1714] text-[#1b1714]">📡 Vòng Cổ</span>`);
+        if (povPlayer.hasCrown) povBadges.push(`<span class="bg-[#f9e4ad] px-2 py-1 rounded-sm border-2 border-[#1b1714] text-[#1b1714]">👑 ${povPlayer.crownStash.length}</span>`);
+        if ((povPlayer.timebombTurnsLeft || 0) > 0) povBadges.push(`<span class="bg-[#fde2dc] px-2 py-1 rounded-sm border-2 border-[#1b1714] text-[#9e2514]">⏱️💣 ${povPlayer.timebombTurnsLeft} lượt</span>`);
+        povBadges.push(`<button type="button" onclick="exitSpectatePov()" class="bg-[#d14031] text-[#fffaf0] px-2.5 py-1 rounded-sm border-2 border-[#1b1714] shadow-[2px_2px_0_#1b1714] cursor-pointer hover:brightness-110">✕ Đóng POV</button>`);
+        document.getElementById("my-status-badges").innerHTML = povBadges.join("");
+        const disarmBtn = document.getElementById("disarm-timebomb-btn");
+        if (disarmBtn) disarmBtn.classList.add("hidden");
+    } else {
+        if (handDockEl) handDockEl.classList.remove("hidden");
+        const myBadges = [];
+        if (G.coneHolder === me.id) myBadges.push("📡 Đang đeo Vòng Cổ Xấu Hổ");
+        if (me.hasCrown) myBadges.push(`👑 Vương Miện Bảo Vệ (${me.crownStash.length} lá)`);
+        if (me.cursed) myBadges.push("🍑 Đang bị Mù Bài");
+        if ((me.blindCardsCount || 0) > 0 && !me.cursed) myBadges.push(`🌫️ Ám Khí Đỉnh Bài (Mù ${me.blindCardsCount} lá cuối)`);
+        if (me.takeThatFrom !== null) myBadges.push("🧲 Đang dính bẫy Của Tao Nhé");
+        if (me.barkingFaceUp) myBadges.push("🐶 Đang có Mèo Sủa lật ngửa trước mặt");
+        const hasTbDefuseNow = me.alive && countUnlockedCard(me, "TIMEBOMB_DEFUSE") > 0;
+        const hasGodcatDefuseNow = me.alive && countUnlockedCard(me, "GODCAT") > 0;
+        const myTbTurns = me.timebombTurnsLeft || 0;
+        if (myTbTurns > 0) {
+            if (hasTbDefuseNow) {
+                myBadges.push(`⏱️💣 Dính Bom Hẹn Giờ (còn ${myTbTurns} lượt) — Bấm nút Gỡ hoặc lá Gỡ Bom Hẹn Giờ!`);
+            } else if (hasGodcatDefuseNow) {
+                myBadges.push(`⏱️💣 Dính Bom Hẹn Giờ (còn ${myTbTurns} lượt) — Bấm nút Gỡ hoặc bấm lá ✨ Thần Mèo để hóa Gỡ Bom!`);
+            } else {
+                myBadges.push(`⏱️💣 Dính Timebomb Kitten (Nổ sau ${myTbTurns} lượt!)`);
+            }
+        }
+        if (myTbTurns > 0 && window._lastNotifiedTimebombTurns !== myTbTurns) {
+            window._lastNotifiedTimebombTurns = myTbTurns;
+            if (hasGodcatDefuseNow && !hasTbDefuseNow && !G.winner) {
+                showGameNotice("✨ Bạn đang giữ Thần Mèo khi dính Bom Hẹn Giờ! Bấm nút [Dùng Thần Mèo Gỡ Bom Hẹn Giờ] hoặc bấm thẳng vào lá Thần Mèo để đổi chức năng gỡ ngay (hoặc Thần Mèo sẽ tự hóa Gỡ Bom ở lượt cuối)!", 5800);
+            }
+        } else if (myTbTurns === 0) {
+            window._lastNotifiedTimebombTurns = 0;
+        }
+        if (Array.isArray(me.annoyedLocks) && me.annoyedLocks.length > 0) myBadges.push(`🔒 Đang bị khóa ${me.annoyedLocks.length} lá bài`);
+        if (G.antiShuffleBanForPlayerId === me.id) myBadges.push("🚫🔀 Bị cấm dùng Xào Bài lượt này");
+        if (G.coop && G.coop.noEscapeLockRounds > 0) myBadges.push("☢️🔒 Đang khóa bài Né Lượt (1 vòng)");
+        if (G.coop && Array.isArray(G.coop.decoyProtectedIds) && G.coop.decoyProtectedIds.includes(me.id)) myBadges.push("🎭 Đang Tàng Hình (Nghi Binh)");
+        if (isMyReinforceTurn) myBadges.push("⚡ Đang được Đánh Hộ 1 lá cho đồng đội");
+        document.getElementById("my-status-badges").innerHTML = myBadges.map(b => `<span class="bg-[#f9e4ad] px-2.5 py-1 rounded-sm border-2 border-[#1b1714] shadow-[2px_2px_0_#1b1714] text-[#1b1714]">${b}</span>`).join("");
+
+        const disarmBtn = document.getElementById("disarm-timebomb-btn");
+        if (disarmBtn) {
+            const canDisarmNow = me.alive && myTbTurns > 0 && (hasTbDefuseNow || hasGodcatDefuseNow) && !G.winner;
+            if (canDisarmNow) {
+                disarmBtn.innerText = hasTbDefuseNow
+                    ? "⏱️✂️ Gỡ Bom Hẹn Giờ!"
+                    : "✨✂️ Dùng Thần Mèo Gỡ Bom Hẹn Giờ!";
+            }
+            disarmBtn.classList.toggle("hidden", !canDisarmNow);
+        }
     }
 
     const discardSig = (G.lastPlayedCard || "NONE") + "|" + (G.discardPile ? G.discardPile.length : 0);
@@ -4531,7 +5221,7 @@ function renderUI() {
     const drawBtn = document.getElementById("draw-btn");
     const hasCoopEmergency = !!(G.coop && G.coop.emergencySave);
     const isMatchPaused = !!(G.paused && G.paused.active);
-    if (!isMatchPaused && G.currentTurn === myPlayerId && me.alive && !G.pendingNope && !G.waitingInsert && !G.waitingAlter && !G.waitingFavor && !G.waitingStealPick && !G.waitingDiscardPick && !G.waitingSpecialDecision && !G.waitingMassContribute && !G.waitingSearch && !G.waitingCharityDraws && !G.waitingAugmentChoice && !G.waitingTeamArmory && !hasCoopEmergency && !G.winner) {
+    if (!isSpectating && me && !isMatchPaused && G.currentTurn === myPlayerId && me.alive && !G.pendingNope && !G.waitingInsert && !G.waitingAlter && !G.waitingFavor && !G.waitingStealPick && !G.waitingDiscardPick && !G.waitingSpecialDecision && !G.waitingMassContribute && !G.waitingSearch && !G.waitingCharityDraws && !G.waitingAugmentChoice && !G.waitingTeamArmory && !hasCoopEmergency && !G.winner) {
         drawBtn.classList.remove("opacity-60", "pointer-events-none");
         drawBtn.classList.add("is-my-turn-deck");
         if (G.gameMode === "coop" && G.coop && G.coop.sixthSenseTopBomb) {
@@ -4550,41 +5240,78 @@ function renderUI() {
         drawBtn.classList.remove("is-my-turn-deck", "sixth-sense-pulse");
     }
 
-    const hasDiscardFlag = ((G.discardPile && G.discardPile.length > 0) || G.gameMode === "coop") ? 1 : 0;
-    const lockSig = (me.annoyedLocks || []).map(l => `${l.cardKey}:${l.turnsLeft}`).join(",");
-    const handSig = me.hand.join(",") + "|" + me.cursed + "|" + (me.blindCardsCount || 0) + "|" + hasDiscardFlag + "|" + lockSig;
-    if (handSig !== lastRenderedHandSignature) {
-        lastRenderedHandSignature = handSig;
-        if (typeof preloadCardKeysNow === "function") preloadCardKeysNow(me.hand);
-        const handArea = document.getElementById("hand-area");
-        const handParts = [];
-        const total = me.hand.length;
-        const mid = (total - 1) / 2;
-        const { overlapPx, needsScroll } = calcHandLayoutMetrics(total, handArea);
-        handArea.classList.toggle("is-scrollable", needsScroll);
-        const unlockedHand = getUnlockedHand(me);
-        const hasFiveDiffCats = canPlayFiveDifferentCats(unlockedHand) && hasDiscardFlag === 1;
+    if (showPovHand) {
+        const povSig = `POV|${povPlayer.id}|${povPlayer.alive}|${povPlayer.hand.join(",")}`;
+        if (povSig !== lastRenderedHandSignature) {
+            lastRenderedHandSignature = povSig;
+            if (typeof preloadCardKeysNow === "function") preloadCardKeysNow(povPlayer.hand);
+            const handArea = document.getElementById("hand-area");
+            handArea.classList.add("is-pov-readonly");
+            const total = povPlayer.hand.length;
+            if (total === 0) {
+                handArea.classList.remove("is-scrollable");
+                handArea.innerHTML = `<div class="flat-card-2d px-4 py-2 text-xs font-extrabold text-[#5a422b]">${escapeChatHtml(povPlayer.name)} không còn lá bài nào trên tay.</div>`;
+            } else {
+                const handParts = [];
+                const mid = (total - 1) / 2;
+                const { overlapPx, needsScroll } = calcHandLayoutMetrics(total, handArea);
+                handArea.classList.toggle("is-scrollable", needsScroll);
+                povPlayer.hand.forEach((cardKey, cIdx) => {
+                    const cleanKey = cardKey === "IMPLODING_BOMB_FACEUP" ? "IMPLODING_BOMB" : cardKey;
+                    const deg = needsScroll ? 0 : (cIdx - mid) * Math.min(2.2, 12 / Math.max(1, total));
+                    const yOff = needsScroll ? 0 : Math.abs(cIdx - mid) * Math.min(1.6, 10 / Math.max(1, total));
+                    const style = `--overlap: ${overlapPx}px; --rot: ${deg}deg; --y-off: ${yOff}px; z-index: ${cIdx + 10};`;
+                    const dataAttrs = `data-hand-index="${cIdx}" data-card-key="${cleanKey}" data-blind="0" data-locked="0" data-pov="1"`;
+                    handParts.push(createCardHTML(cleanKey, "", 0, false, false, style, cIdx, false, dataAttrs));
+                });
+                handArea.innerHTML = handParts.join("");
+            }
+        }
+        if (typeof ArenaRenderer !== "undefined") {
+            ArenaRenderer.syncBoard(G);
+            ArenaRenderer.syncHand([], null);
+        }
+    } else if (!isSpectating && me) {
+        const hasDiscardFlag = ((G.discardPile && G.discardPile.length > 0) || G.gameMode === "coop") ? 1 : 0;
+        const lockSig = (me.annoyedLocks || []).map(l => `${l.cardKey}:${l.turnsLeft}`).join(",");
+        const handSig = me.hand.join(",") + "|" + me.cursed + "|" + (me.blindCardsCount || 0) + "|" + hasDiscardFlag + "|" + lockSig;
+        if (handSig !== lastRenderedHandSignature) {
+            lastRenderedHandSignature = handSig;
+            if (typeof preloadCardKeysNow === "function") preloadCardKeysNow(me.hand);
+            const handArea = document.getElementById("hand-area");
+            handArea.classList.remove("is-pov-readonly");
+            const handParts = [];
+            const total = me.hand.length;
+            const mid = (total - 1) / 2;
+            const { overlapPx, needsScroll } = calcHandLayoutMetrics(total, handArea);
+            handArea.classList.toggle("is-scrollable", needsScroll);
+            const unlockedHand = getUnlockedHand(me);
+            const hasFiveDiffCats = canPlayFiveDifferentCats(unlockedHand) && hasDiscardFlag === 1;
 
-        me.hand.forEach((cardKey, cIdx) => {
-            const c = CARD_INFO[cardKey] || CARD_INFO.DEFUSE;
-            const locked = isHandIndexLocked(me, cIdx);
-            const comboMax = locked ? 0 : getCatComboMaxCount(unlockedHand, cardKey);
-            let comboLevel = comboMax >= 3 ? 3 : (comboMax === 2 ? 2 : 0);
-            if (!locked && c.isCat && hasFiveDiffCats && comboLevel === 0) comboLevel = 5;
+            me.hand.forEach((cardKey, cIdx) => {
+                const c = CARD_INFO[cardKey] || CARD_INFO.DEFUSE;
+                const locked = isHandIndexLocked(me, cIdx);
+                const comboMax = locked ? 0 : getCatComboMaxCount(unlockedHand, cardKey);
+                let comboLevel = comboMax >= 3 ? 3 : (comboMax === 2 ? 2 : 0);
+                if (!locked && c.isCat && hasFiveDiffCats && comboLevel === 0) comboLevel = 5;
 
-            const deg = needsScroll ? 0 : (cIdx - mid) * Math.min(2.2, 12 / Math.max(1, total));
-            const yOff = needsScroll ? 0 : Math.abs(cIdx - mid) * Math.min(1.6, 10 / Math.max(1, total));
-            const style = `--overlap: ${overlapPx}px; --rot: ${deg}deg; --y-off: ${yOff}px; z-index: ${cIdx + 10};`;
-            const isCardBlind = me.cursed || ((me.blindCardsCount || 0) > 0 && cIdx >= total - (me.blindCardsCount || 0));
-            const dataAttrs = `data-hand-index="${cIdx}" data-card-key="${cardKey}" data-blind="${isCardBlind ? 1 : 0}" data-locked="${locked ? 1 : 0}"`;
-            handParts.push(createCardHTML(cardKey, "", comboLevel, false, isCardBlind, style, cIdx, locked, dataAttrs));
-        });
-        handArea.innerHTML = handParts.join("");
-    }
+                const deg = needsScroll ? 0 : (cIdx - mid) * Math.min(2.2, 12 / Math.max(1, total));
+                const yOff = needsScroll ? 0 : Math.abs(cIdx - mid) * Math.min(1.6, 10 / Math.max(1, total));
+                const style = `--overlap: ${overlapPx}px; --rot: ${deg}deg; --y-off: ${yOff}px; z-index: ${cIdx + 10};`;
+                const isCardBlind = me.cursed || ((me.blindCardsCount || 0) > 0 && cIdx >= total - (me.blindCardsCount || 0));
+                const dataAttrs = `data-hand-index="${cIdx}" data-card-key="${cardKey}" data-blind="${isCardBlind ? 1 : 0}" data-locked="${locked ? 1 : 0}"`;
+                handParts.push(createCardHTML(cardKey, "", comboLevel, false, isCardBlind, style, cIdx, locked, dataAttrs));
+            });
+            handArea.innerHTML = handParts.join("");
+        }
 
-    if (typeof ArenaRenderer !== "undefined") {
+        if (typeof ArenaRenderer !== "undefined") {
+            ArenaRenderer.syncBoard(G);
+            ArenaRenderer.syncHand(me.hand, me);
+        }
+    } else if (typeof ArenaRenderer !== "undefined") {
         ArenaRenderer.syncBoard(G);
-        ArenaRenderer.syncHand(me.hand, me);
+        ArenaRenderer.syncHand([], null);
     }
 
     const nopeModal = document.getElementById("nope-modal");
@@ -4626,24 +5353,28 @@ function renderUI() {
         }
 
         const myNopeBtn = document.getElementById("my-nope-btn");
-        if (me.alive && countUnlockedCard(me, "NOPE") > 0) myNopeBtn.classList.remove("hidden");
+        if (!isSpectating && me && me.alive && countUnlockedCard(me, "NOPE") > 0) myNopeBtn.classList.remove("hidden");
         else myNopeBtn.classList.add("hidden");
 
         const myAntiShuffleBtn = document.getElementById("my-anti-shuffle-btn");
         if (myAntiShuffleBtn) {
-            const canAntiShuffle = me.alive && countUnlockedCard(me, "ANTI_SHUFFLE_NOW") > 0 && G.pendingNope.actionType === "SHUFFLE" && G.pendingNope.nopeCount % 2 === 0;
+            const canAntiShuffle = !isSpectating && me && me.alive && countUnlockedCard(me, "ANTI_SHUFFLE_NOW") > 0 && G.pendingNope.actionType === "SHUFFLE" && G.pendingNope.nopeCount % 2 === 0;
             myAntiShuffleBtn.classList.toggle("hidden", !canAntiShuffle);
         }
 
         const skipBtn = document.getElementById("my-skip-nope-btn");
         const skipLabel = document.getElementById("skip-nope-label");
         if (skipBtn && skipLabel) {
-            const skipVoters = Array.isArray(G.pendingNope.skipVoters) ? G.pendingNope.skipVoters : [];
-            const eligibleIds = Array.isArray(G.pendingNope.eligibleSkipIds) ? G.pendingNope.eligibleSkipIds : [];
-            const totalEligible = eligibleIds.length;
-            const votedCount = eligibleIds.filter(id => skipVoters.includes(id)).length;
-            const isEligible = totalEligible === 0 || eligibleIds.includes(myPlayerId);
-            const hasVoted = skipVoters.includes(myPlayerId);
+            if (isSpectating || !me || !me.alive) {
+                skipBtn.classList.add("hidden");
+            } else {
+                skipBtn.classList.remove("hidden");
+                const skipVoters = Array.isArray(G.pendingNope.skipVoters) ? G.pendingNope.skipVoters : [];
+                const eligibleIds = Array.isArray(G.pendingNope.eligibleSkipIds) ? G.pendingNope.eligibleSkipIds : [];
+                const totalEligible = eligibleIds.length;
+                const votedCount = eligibleIds.filter(id => skipVoters.includes(id)).length;
+                const isEligible = totalEligible === 0 || eligibleIds.includes(myPlayerId);
+                const hasVoted = skipVoters.includes(myPlayerId);
 
             if (!isEligible) {
                 skipBtn.disabled = true;
@@ -4657,6 +5388,7 @@ function renderUI() {
                 skipBtn.disabled = false;
                 skipBtn.className = "tavern-btn tavern-btn-parchment flex-1 py-3 px-5 text-sm sm:text-base whitespace-nowrap";
                 skipLabel.innerText = totalEligible > 1 ? `⏩ Bỏ qua (${votedCount}/${totalEligible})` : "⏩ Bỏ qua";
+            }
             }
         }
     } else {
@@ -4935,11 +5667,11 @@ function renderUI() {
             if (sDesc) {
                 const trapOwner = (me && me.takeThatFrom !== null) ? getPlayerById(me.takeThatFrom) : null;
                 if (trapOwner && trapOwner.alive) {
-                    sDesc.innerText = `🧲 ĐANG DÍNH BẪY CỦA TAO NHÉ của ${trapOwner.name}: Lá bạn chọn bên dưới sẽ BAY THẲNG sang cho ${trapOwner.name} (kể cả Mèo Nổ / Bom Hẹn Giờ / Mèo Nổ Xám — họ phải gỡ hoặc chết)!`;
+                    sDesc.innerText = `🧲 DÍNH BẪY CỦA ${trapOwner.name}: Lá bạn chọn sẽ chuyển thẳng sang ${trapOwner.name}!`;
                     sDesc.className = "text-xs sm:text-sm font-extrabold text-[#b91c1c] bg-[#ffe2dc] border-2 border-[#1b140f] rounded-xl px-3 py-2 text-center";
                 } else {
-                    sDesc.innerText = "Bấm vào 1 lá bài bên dưới để lấy lên tay (các lá còn lại sẽ được xào lại vào bộ bài):";
-                    sDesc.className = "text-xs sm:text-sm font-bold text-[#5a422b] text-center";
+                    sDesc.innerText = "";
+                    sDesc.className = "hidden";
                 }
             }
             const sGrid = document.getElementById("search-cards-grid");
@@ -4992,6 +5724,10 @@ function renderUI() {
     }
 
     renderPauseModal();
+    updateTournamentMenuVisibility();
+    if (typeof VoiceChat !== "undefined") {
+        VoiceChat.syncDom();
+    }
 }
 
 function getLockedCardCountsMap(playerObj) {
@@ -5470,6 +6206,7 @@ function sendLockedPlay(payload) {
 }
 
 function onMyCardClick(cardIndex) {
+    if ((G && G.tournamentSpectating) || spectatePovPlayerId !== null) return;
     if (G && G.paused && G.paused.active) {
         showGameNotice("⏸️ Trận đấu đang tạm dừng!", 2200);
         return;
@@ -6150,17 +6887,390 @@ function setRosterFilter(filterKey) {
     renderPlayersRosterList();
 }
 
+function canSpectatePlayerPov() {
+    return Boolean(G && G.isTournament && G.tournamentSpectating && G.tournamentTable && G.tournamentTable.spectatorsSeeHands);
+}
+
+function toggleSpectatePov(playerId) {
+    if (!canSpectatePlayerPov()) return;
+    const pid = Number(playerId);
+    if (Number.isNaN(pid)) return;
+    spectatePovPlayerId = (spectatePovPlayerId === pid) ? null : pid;
+    renderUI();
+    const rosterModal = document.getElementById("players-roster-modal");
+    if (rosterModal && !rosterModal.classList.contains("hidden")) {
+        renderPlayersRosterList();
+    }
+}
+
+function exitSpectatePov() {
+    if (spectatePovPlayerId === null) return;
+    spectatePovPlayerId = null;
+    renderUI();
+    const rosterModal = document.getElementById("players-roster-modal");
+    if (rosterModal && !rosterModal.classList.contains("hidden")) {
+        renderPlayersRosterList();
+    }
+}
+
+function applyRosterWindowGeometry(geo) {
+    const win = document.getElementById("roster-modal-window");
+    if (!win || !geo) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const minW = Math.min(280, vw - 12);
+    const minH = Math.min(220, vh - 12);
+    const w = Math.max(minW, Math.min(vw - 12, geo.w));
+    const h = Math.max(minH, Math.min(vh - 12, geo.h));
+    const left = Math.max(6, Math.min(vw - w - 6, geo.left));
+    const top = Math.max(6, Math.min(vh - h - 6, geo.top));
+    rosterWindowGeo = { left, top, w, h };
+    win.style.left = `${Math.round(left)}px`;
+    win.style.top = `${Math.round(top)}px`;
+    win.style.width = `${Math.round(w)}px`;
+    win.style.height = `${Math.round(h)}px`;
+}
+
+function clampRosterWindowToViewport() {
+    const modal = document.getElementById("players-roster-modal");
+    if (!modal || modal.classList.contains("hidden") || !rosterWindowGeo) return;
+    applyRosterWindowGeometry(rosterWindowGeo);
+}
+
+function initRosterWindowController() {
+    const win = document.getElementById("roster-modal-window");
+    const header = document.getElementById("roster-modal-header");
+    const handle = document.getElementById("roster-resize-handle");
+    if (!win || !header || !handle || win.dataset.bound) return;
+    win.dataset.bound = "1";
+
+    let dragState = null;
+
+    header.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (e.target.closest("button")) return;
+        const rect = win.getBoundingClientRect();
+        dragState = {
+            mode: "move",
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            origLeft: rect.left,
+            origTop: rect.top,
+            origW: rect.width,
+            origH: rect.height
+        };
+        win.classList.add("is-dragging");
+        try { header.setPointerCapture(e.pointerId); } catch (_) {}
+        e.preventDefault();
+    });
+
+    handle.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const rect = win.getBoundingClientRect();
+        dragState = {
+            mode: "resize",
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            origLeft: rect.left,
+            origTop: rect.top,
+            origW: rect.width,
+            origH: rect.height
+        };
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        e.preventDefault();
+        e.stopPropagation();
+    });
+
+    const onPointerMove = (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        if (dragState.mode === "move") {
+            applyRosterWindowGeometry({
+                left: dragState.origLeft + dx,
+                top: dragState.origTop + dy,
+                w: dragState.origW,
+                h: dragState.origH
+            });
+        } else {
+            const minW = Math.min(280, vw - 12);
+            const minH = Math.min(220, vh - 12);
+            const maxW = vw - dragState.origLeft - 6;
+            const maxH = vh - dragState.origTop - 6;
+            const nextW = Math.max(minW, Math.min(maxW, dragState.origW + dx));
+            const nextH = Math.max(minH, Math.min(maxH, dragState.origH + dy));
+            applyRosterWindowGeometry({
+                left: dragState.origLeft,
+                top: dragState.origTop,
+                w: nextW,
+                h: nextH
+            });
+        }
+    };
+
+    const onPointerEnd = (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        win.classList.remove("is-dragging");
+        try {
+            if (header.hasPointerCapture?.(e.pointerId)) header.releasePointerCapture(e.pointerId);
+            if (handle.hasPointerCapture?.(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+        dragState = null;
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerEnd);
+    window.addEventListener("pointercancel", onPointerEnd);
+}
+
+function getPlayerStatusDetailsList(p) {
+    if (!p) return [];
+    const details = [];
+    if (p.id === G.currentTurn && p.alive && !G.winner) {
+        details.push({
+            icon: "⚡",
+            title: `Đang Đi Lượt${G.turnsToTake > 1 ? ` (×${G.turnsToTake} lượt liên tiếp)` : ""}`,
+            desc: G.turnsToTake > 1
+                ? `Người chơi này đang phải thực hiện ${G.turnsToTake} lượt liên tiếp.`
+                : "Đang tới lượt hành động của người chơi này.",
+            badgeColor: "bg-[#fff2be] text-[#1b140f] border-[#1b140f]"
+        });
+    }
+    if (p.markedCard) {
+        const cardName = CARD_INFO[p.markedCard]?.vnName || p.markedCard;
+        const cardIcon = CARD_INFO[p.markedCard]?.icon || "🃏";
+        details.push({
+            icon: "👁️",
+            title: `Bị Đánh Dấu Bài: ${cardIcon} ${cardName}`,
+            desc: `Lá bài "${cardName}" trên tay người chơi này đang bị lộ mặt cho toàn bộ bàn đấu nhìn thấy!`,
+            badgeColor: "bg-[#fde2dc] text-[#9e2514] border-[#9e2514]"
+        });
+    }
+    if ((p.timebombTurnsLeft || 0) > 0) {
+        details.push({
+            icon: "⏱️",
+            title: `Bom Hẹn Giờ: Còn ${p.timebombTurnsLeft} lượt`,
+            desc: `Đang giữ Bom Hẹn Giờ đếm ngược (${p.timebombTurnsLeft} lượt còn lại trước khi phát nổ).`,
+            badgeColor: "bg-[#fde2dc] text-[#9e2514] border-[#9e2514]"
+        });
+    }
+    if (G.coneHolder === p.id) {
+        details.push({
+            icon: "📡",
+            title: "Vòng Cổ Xấu Hổ (Cone of Shame)",
+            desc: `Đang đeo Vòng Cổ Xấu Hổ báo hiệu chiều vòng lượt hiện tại (${G.direction === 1 ? "Thuận chiều ↻" : "Ngược chiều ↺"}).`,
+            badgeColor: "bg-[#e0f2fe] text-[#075985] border-[#075985]"
+        });
+    }
+    if (p.hasCrown) {
+        details.push({
+            icon: "👑",
+            title: `Tháp Quyền Lực (${p.crownStash.length} lá dự trữ)`,
+            desc: `Đang đội Tháp Quyền Lực với ${p.crownStash.length} lá bài cất giấu trên đỉnh tháp để chống bị cướp bài.`,
+            badgeColor: "bg-[#fff2be] text-[#92400e] border-[#92400e]"
+        });
+    }
+    if (p.cursed) {
+        details.push({
+            icon: "🍑",
+            title: "Mù Bài (Nguyền Rủa)",
+            desc: "Toàn bộ bài trên tay đang bị úp mù! Khi đánh bài sẽ phải bốc chọn ngẫu nhiên cho đến khi rút bài hoặc giải nguyền.",
+            badgeColor: "bg-[#f3e8ff] text-[#6b21a8] border-[#6b21a8]"
+        });
+    }
+    if (p.takeThatFrom !== null && p.takeThatFrom !== undefined) {
+        const sender = getPlayerById(p.takeThatFrom);
+        details.push({
+            icon: "🧲",
+            title: "Bẫy Của Tao Nhé (Take That)",
+            desc: `Đang bị gắn bẫy${sender ? ` từ ${sender.name}` : ""} — phải gánh chịu tác động tiếp theo.`,
+            badgeColor: "bg-[#ffedd5] text-[#9a3412] border-[#9a3412]"
+        });
+    }
+    if (p.barkingFaceUp) {
+        details.push({
+            icon: "🐶",
+            title: "Đang Lộ Mèo Sủa (Barking Kitten)",
+            desc: "Đang có lá Mèo Sủa đặt ngửa mặt trước mặt, có thể bị kích hoạt bất cứ lúc nào.",
+            badgeColor: "bg-[#fef3c7] text-[#92400e] border-[#92400e]"
+        });
+    }
+    if (Array.isArray(p.annoyedLocks) && p.annoyedLocks.length > 0) {
+        details.push({
+            icon: "🔒",
+            title: `Bài Bị Khóa (${p.annoyedLocks.length} lá)`,
+            desc: `Đang có ${p.annoyedLocks.length} lá bài trên tay bị khóa tạm thời không thể sử dụng.`,
+            badgeColor: "bg-[#fce7f3] text-[#9d174d] border-[#9d174d]"
+        });
+    }
+    if (G.antiShuffleBanForPlayerId === p.id) {
+        details.push({
+            icon: "🚫🔀",
+            title: "Cấm Xào Bài Lượt Này",
+            desc: "Không được phép sử dụng các lá bài có hiệu ứng Xào Bài trong lượt hiện tại.",
+            badgeColor: "bg-[#fde2dc] text-[#9e2514] border-[#9e2514]"
+        });
+    }
+    if (p.disconnected && !p.tempBotTakeover && p.alive) {
+        details.push({
+            icon: "🔌",
+            title: "Đang Mất Kết Nối",
+            desc: "Người chơi này tạm thời mất kết nối mạng.",
+            badgeColor: "bg-[#e5e7eb] text-[#374151] border-[#374151]"
+        });
+    }
+    if (p.tempBotTakeover && p.alive) {
+        details.push({
+            icon: "🤖",
+            title: "Bot AI Đang Đánh Thay",
+            desc: "Bot AI đang tạm thời điều khiển lượt đi trong lúc người chơi kết nối lại.",
+            badgeColor: "bg-[#ede9fe] text-[#5b21b6] border-[#5b21b6]"
+        });
+    }
+    return details;
+}
+
+function closePlayerStatusInspectPopover() {
+    const pop = document.getElementById("player-status-inspect-popover");
+    if (pop) pop.remove();
+}
+window.closePlayerStatusInspectPopover = closePlayerStatusInspectPopover;
+
+function showPlayerStatusInspectPopover(pid, anchorEl) {
+    const p = getPlayerById(pid);
+    if (!p) return;
+
+    const existing = document.getElementById("player-status-inspect-popover");
+    if (existing && Number(existing.dataset.playerId) === pid) {
+        existing.remove();
+        return;
+    }
+    if (existing) existing.remove();
+
+    const details = getPlayerStatusDetailsList(p);
+    const povAllowed = canSpectatePlayerPov();
+    const isPovSel = povAllowed && spectatePovPlayerId === pid;
+    const isMe = p.id === myPlayerId;
+    const seatNum = Math.max(1, G.players.findIndex(x => x.id === p.id) + 1);
+
+    const pop = document.createElement("div");
+    pop.id = "player-status-inspect-popover";
+    pop.dataset.playerId = String(pid);
+    pop.className = "fixed z-[240] w-[320px] max-w-[92vw] flat-modal-2d p-3 flex flex-col gap-2.5 shadow-[0_6px_0_#1b140f] pointer-events-auto";
+
+    const statusRowsHtml = details.length > 0
+        ? details.map(d => `
+            <div class="rounded-lg border-2 ${d.badgeColor} p-2 flex items-start gap-2">
+                <span class="text-lg leading-none shrink-0 mt-0.5">${d.icon}</span>
+                <div class="min-w-0 flex-1">
+                    <div class="font-display text-xs font-extrabold leading-snug">${escapeChatHtml(d.title)}</div>
+                    <div class="text-[11px] font-semibold opacity-90 leading-snug mt-0.5">${escapeChatHtml(d.desc)}</div>
+                </div>
+            </div>
+        `).join("")
+        : `<div class="rounded-lg border-2 border-[#1b140f]/20 bg-[#fffaf0] p-2.5 text-xs font-bold text-[#5a422b] text-center">✨ Hiện không có hiệu ứng bất lợi hay bùa chú nào.</div>`;
+
+    pop.innerHTML = `
+        <div class="flex items-center justify-between gap-2 border-b-2 border-[#1b140f]/15 pb-1.5">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-2xl leading-none shrink-0">${p.avatar || "😺"}</span>
+                <div class="min-w-0">
+                    <div class="font-display text-sm font-extrabold text-[#1b140f] truncate">
+                        ${isMe ? "Bạn" : escapeChatHtml(p.name)} <span class="font-mono text-xs text-[#6b4f35]">#${seatNum}</span>
+                    </div>
+                    <div class="text-[11px] font-bold ${p.alive ? 'text-[#2f6e30]' : 'text-[#9e2514]'}">
+                        ${p.alive ? `🃏 Đang cầm ${p.hand.length} lá bài` : "💀 Đã bị loại"}
+                    </div>
+                </div>
+            </div>
+            <button type="button" onclick="closePlayerStatusInspectPopover()" class="btn-2d-mini shrink-0">✕</button>
+        </div>
+        <div class="flex flex-col gap-1.5 max-h-[48dvh] overflow-y-auto casino-scroll pr-0.5">
+            ${statusRowsHtml}
+        </div>
+        ${povAllowed ? `
+            <button type="button" onclick="toggleSpectatePov(${p.id}); closePlayerStatusInspectPopover();" class="btn-2d ${isPovSel ? 'btn-2d-crimson' : 'btn-2d-gold'} w-full py-1.5 text-xs font-extrabold">
+                ${isPovSel ? '👁️ Tắt xem bài người này (POV)' : '👁️ Xem bài trên tay người này (POV)'}
+            </button>
+        ` : ""}
+    `;
+
+    document.body.appendChild(pop);
+
+    // Position right below the clicked avatar medallion, clamped inside viewport
+    const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: window.innerWidth / 2 - 40, bottom: 110, width: 80 };
+    const popRect = pop.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let left = rect.left + rect.width / 2 - popRect.width / 2;
+    left = Math.max(8, Math.min(vw - popRect.width - 8, left));
+    let top = rect.bottom + 8;
+    if (top + popRect.height > vh - 10) {
+        top = Math.max(54, vh - popRect.height - 10);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+}
+
+function initSpectatorPovController() {
+    const oppArea = document.getElementById("opponents-area");
+    if (!oppArea || oppArea.dataset.povBound) return;
+    oppArea.dataset.povBound = "1";
+    oppArea.addEventListener("click", (e) => {
+        if (e.target.closest(".turn-rail-more-btn")) return;
+        const cardEl = e.target.closest(".opp-medallion[data-player-id]");
+        if (!cardEl) return;
+        const pid = Number(cardEl.dataset.playerId);
+        if (Number.isNaN(pid)) return;
+        const p = getPlayerById(pid);
+        const hasStatuses = p && getPlayerStatusDetailsList(p).length > 0;
+        if (canSpectatePlayerPov() && !hasStatuses) {
+            toggleSpectatePov(pid);
+            return;
+        }
+        if (canSpectatePlayerPov()) {
+            toggleSpectatePov(pid);
+        }
+        showPlayerStatusInspectPopover(pid, cardEl);
+    });
+
+    document.addEventListener("pointerdown", (e) => {
+        const pop = document.getElementById("player-status-inspect-popover");
+        if (!pop) return;
+        if (pop.contains(e.target)) return;
+        if (e.target.closest && e.target.closest(".opp-medallion[data-player-id]")) return;
+        pop.remove();
+    });
+}
+
 function openPlayersRosterModal() {
     const modal = document.getElementById("players-roster-modal");
     const search = document.getElementById("roster-search-input");
     if (search) search.value = "";
     setRosterFilter("order");
-    if (modal) modal.classList.replace("hidden", "flex");
+    if (modal) modal.classList.remove("hidden");
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (!rosterWindowGeo) {
+        const w = Math.min(700, vw - 24);
+        const h = Math.min(480, vh - 48);
+        rosterWindowGeo = {
+            left: Math.max(6, (vw - w) / 2),
+            top: Math.max(6, (vh - h) / 2),
+            w,
+            h
+        };
+    }
+    applyRosterWindowGeometry(rosterWindowGeo);
 }
 
 function closePlayersRosterModal() {
     const modal = document.getElementById("players-roster-modal");
-    if (modal) modal.classList.replace("flex", "hidden");
+    if (modal) modal.classList.add("hidden");
 }
 
 function renderPlayersRosterList() {
@@ -6171,17 +7281,12 @@ function renderPlayersRosterList() {
 
     const { turnDistMap } = getOrderedAliveTurnRing();
     const aliveCount = G.players.filter(p => p.alive).length;
-    const myDist = turnDistMap.has(myPlayerId) ? turnDistMap.get(myPlayerId) : -1;
+    const povAllowed = canSpectatePlayerPov();
 
-    if (titleEl) titleEl.innerText = `👥 Vòng lượt bàn đấu (${aliveCount}/${G.players.length} còn sống)`;
+    if (titleEl) titleEl.innerText = `👥 Vòng lượt (${aliveCount}/${G.players.length})`;
     if (subtitleEl) {
         const dirText = G.direction === 1 ? "↻ Thuận chiều" : "↺ Ngược chiều";
-        const etaText = myDist === 0
-            ? "⚡ Đang là lượt của bạn"
-            : (myDist === 1
-                ? "🔥 Kế tiếp là lượt bạn!"
-                : (myDist > 1 ? `⏳ Còn ${myDist} lượt tới bạn` : "💀 Bạn đã nổ · Đang theo dõi"));
-        subtitleEl.innerText = `${dirText} · ${etaText}`;
+        subtitleEl.innerText = dirText;
     }
 
     const q = (document.getElementById("roster-search-input")?.value || "").trim().toLowerCase();
@@ -6215,13 +7320,14 @@ function renderPlayersRosterList() {
     });
 
     if (sorted.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center text-sm font-bold text-[#6b4f35] py-6">Không có người chơi nào khớp bộ lọc hiện tại!</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center text-sm font-bold text-[#6b4f35] py-6">Không tìm thấy người chơi!</div>`;
         return;
     }
 
     grid.innerHTML = sorted.map(p => {
         const isCurrent = p.id === G.currentTurn;
         const isMe = p.id === myPlayerId;
+        const isPovSel = povAllowed && p.id === spectatePovPlayerId;
         const dist = turnDistMap.has(p.id) ? turnDistMap.get(p.id) : -1;
         const seatNum = G.players.findIndex(x => x.id === p.id) + 1;
         const flags = [];
@@ -6252,16 +7358,19 @@ function renderPlayersRosterList() {
             ? "is-self"
             : (isMe && p.alive ? "border-[#2f6e30] bg-[#ecfae9]" : "");
 
+        const isRowSpeaking = Boolean(typeof VoiceChat !== "undefined" && typeof VoiceChat.isSpeaking === "function" && VoiceChat.isSpeaking(p));
+
         return `
-            <div class="lobby-seat-compact-row ${rowHighlight} ${!p.alive ? 'opacity-55 grayscale' : ''}">
+            <div data-roster-player-id="${p.id}" ${povAllowed ? `onclick="toggleSpectatePov(${p.id})"` : ""} class="lobby-seat-compact-row ${rowHighlight} ${povAllowed ? 'is-pov-clickable' : ''} ${isPovSel ? 'is-pov-selected' : ''} ${isRowSpeaking ? 'is-voice-speaking' : ''} ${!p.alive ? 'opacity-55 grayscale' : ''}">
                 <div class="flex items-center gap-2 min-w-0 flex-1">
                     <span class="text-lg leading-none shrink-0">${p.avatar || "😺"}</span>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 min-w-0">
                             <span class="roster-turn-tag ${turnTagColor} shrink-0 tabular-nums">${turnLabel}</span>
                             <span class="text-[10px] font-mono text-[#6b4f35]/70 shrink-0 tabular-nums">#${seatNum}</span>
+                            <span class="roster-voice-dot" title="Đang nói">🎙️</span>
                         </div>
-                        <div class="text-xs font-extrabold text-[#1b140f] truncate">${escapeChatHtml(p.name)}${isMe ? ' <span class="text-[#216625]">(Bạn)</span>' : ''}</div>
+                        <div class="text-xs font-extrabold text-[#1b140f] truncate">${escapeChatHtml(p.name)}${isMe ? ' <span class="text-[#216625]">(Bạn)</span>' : ''}${isPovSel ? ' <span class="text-[#0284c7]">👁️</span>' : ''}</div>
                         ${flags.length > 0 ? `<div class="text-[10px] font-bold text-[#6b4f35] truncate">${flags.join(' · ')}</div>` : ''}
                     </div>
                 </div>
@@ -6460,6 +7569,10 @@ function sendCoopCosmicReversal() {
 }
 
 function sendCommand(cmdObj) {
+    if (window.TournamentClient && window.TournamentClient.isActive() && !window.TournamentClient.isInWarmup()) {
+        window.TournamentClient.sendTableCommand(cmdObj);
+        return;
+    }
     if (isHost) {
         handleClientCommand(cmdObj);
     } else {
@@ -10949,6 +12062,8 @@ function handlePromoteHost(msg) {
 
         lastRenderedHandSignature = "";
         lastOppSignature = "";
+        lastOppAnimTurnId = null;
+        lastOppAnimTableKey = "";
         lastDiscardSignature = "";
         lastSentHostSecretsSig = "";
         hostSyncCount = 0;
@@ -11020,6 +12135,10 @@ function handlePlayerRejoined(msg) {
 }
 
 function toggleManualPause() {
+    if (window.TournamentClient && window.TournamentClient.isActive() && !window.TournamentClient.isInWarmup()) {
+        window.TournamentClient.togglePause();
+        return;
+    }
     if (!gameStarted || G.winner || G.isSandboxMode) return;
     if (!isHost) {
         showGameNotice("⏳ Chỉ Chủ phòng mới có thể Tạm dừng / Tiếp tục trận đấu!", 2800);
@@ -11047,6 +12166,10 @@ function toggleManualPause() {
 }
 
 function hostResumeMatch(enableBotTakeover) {
+    if (window.TournamentClient && window.TournamentClient.isActive() && !window.TournamentClient.isInWarmup()) {
+        window.TournamentClient.togglePause();
+        return;
+    }
     if (!isHost || !gameStarted) return;
     let botTakeoverNames = [];
     if (enableBotTakeover) {
@@ -11102,7 +12225,7 @@ function renderPauseModal() {
     }
 
     if (pauseBtn) {
-        if (gameStarted && !G.winner && !G.isSandboxMode) {
+        if (gameStarted && !G.winner && !G.isSandboxMode && !G.isTournament) {
             pauseBtn.classList.remove("hidden");
             const isPausedNow = !!(G.paused && G.paused.active);
             pauseBtn.innerText = isPausedNow ? "▶ Tiếp tục" : "⏸ Tạm dừng";
@@ -11127,14 +12250,18 @@ function renderPauseModal() {
 
         const missing = Array.isArray(G.paused.missingPlayers) ? G.paused.missingPlayers : [];
         if (titleEl) {
-            titleEl.innerText = G.paused.reason === "MANUAL"
-                ? "Trận đấu đang tạm dừng"
-                : (G.paused.reason === "HOST_LEFT" ? "Chủ phòng cũ vừa rời bàn" : "Có người chơi vừa rời phòng");
+            titleEl.innerText = G.paused.reason === "ORGANIZER"
+                ? "Giải đấu đang tạm dừng"
+                : (G.paused.reason === "MANUAL"
+                    ? "Trận đấu đang tạm dừng"
+                    : (G.paused.reason === "HOST_LEFT" ? "Chủ phòng cũ vừa rời bàn" : "Có người chơi vừa rời phòng"));
         }
         if (descEl) {
-            descEl.innerText = G.paused.reason === "MANUAL"
-                ? `${G.paused.byName || "Chủ phòng"} đã tạm dừng trận đấu. Mọi bộ đếm thời gian đều đang được đóng băng.`
-                : "Trận đấu tự động tạm dừng để chờ người bị rớt mạng quay lại. Khi họ nhập mã phòng vào lại, ván đấu sẽ tự động tiếp tục.";
+            descEl.innerText = G.paused.reason === "ORGANIZER"
+                ? "Quản trò đã tạm dừng toàn bộ các bàn đấu. Vui lòng chờ giây lát..."
+                : (G.paused.reason === "MANUAL"
+                    ? `${G.paused.byName || "Chủ phòng"} đã tạm dừng trận đấu. Mọi bộ đếm thời gian đều đang được đóng băng.`
+                    : "Trận đấu tự động tạm dừng để chờ người bị rớt mạng quay lại. Khi họ nhập mã phòng vào lại, ván đấu sẽ tự động tiếp tục.");
         }
         if (listEl) {
             if (missing.length > 0) {
@@ -11158,12 +12285,15 @@ function renderPauseModal() {
                 codeBox.classList.add("hidden");
             }
         }
+        const canControlPause = G.isTournament
+            ? Boolean(window.TournamentClient && window.TournamentClient.isOrganizer && window.TournamentClient.isOrganizer())
+            : isHost;
         if (hostCtrls && clientWait) {
-            if (isHost) {
+            if (canControlPause) {
                 hostCtrls.classList.remove("hidden");
                 clientWait.classList.add("hidden");
                 if (botBtn) {
-                    const hasDisconnectedAlive = (G.players || []).some(p => p && p.alive && !p.isOriginalBot && p.disconnected);
+                    const hasDisconnectedAlive = !G.isTournament && (G.players || []).some(p => p && p.alive && !p.isOriginalBot && p.disconnected);
                     botBtn.classList.toggle("hidden", !hasDisconnectedAlive);
                 }
             } else {
@@ -11262,6 +12392,7 @@ function initCardTouchAndInspectController() {
             const handIndex = parseInt(cardEl.dataset.handIndex, 10);
             const cardKey = cardEl.dataset.cardKey || "";
             const isBlind = cardEl.dataset.blind === "1";
+            const isReadOnlyPov = Boolean((G && G.tournamentSpectating) || spectatePovPlayerId !== null || cardEl.dataset.pov === "1");
             if (isNaN(handIndex)) return;
 
             activePtr = {
@@ -11273,6 +12404,7 @@ function initCardTouchAndInspectController() {
                 handIndex,
                 cardKey,
                 isBlind,
+                isReadOnlyPov,
                 mode: "pending", // pending | scroll | drag-play | inspect
                 dragReady: false,
                 holdTimer: null
@@ -11302,6 +12434,10 @@ function initCardTouchAndInspectController() {
                 if (activePtr.holdTimer) {
                     clearTimeout(activePtr.holdTimer);
                     activePtr.holdTimer = null;
+                }
+                if (activePtr.isReadOnlyPov) {
+                    activePtr.mode = "scroll";
+                    return;
                 }
                 // Upward swipe -> engage smooth Swipe-Up-to-Play drag!
                 if (dy < -12 && absY > absX * 1.15) {
@@ -11350,6 +12486,14 @@ function initCardTouchAndInspectController() {
                 return;
             }
             if (isCancel) return;
+
+            if (state.isReadOnlyPov) {
+                if (state.mode === "pending" && state.cardKey) {
+                    suppressInspectClickUntil = Date.now() + 320;
+                    showCardInspectOverlay(state.cardKey, state.isBlind);
+                }
+                return;
+            }
 
             if (state.mode === "drag-play") {
                 if (state.dragReady) {

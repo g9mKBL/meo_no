@@ -518,27 +518,6 @@ function getBotThinkDurationMs(aliveCount) {
 
 function updateBotIQSlider(val) {
     botIQLevel = parseInt(val, 10) || 400;
-    const badge = document.getElementById("bot-iq-badge") || document.getElementById("bot-iq-readout");
-    const desc = document.getElementById("bot-iq-desc");
-    if (!badge || !desc) return;
-
-    if (botIQLevel <= 150) {
-        badge.innerText = `🌱 ${botIQLevel} IQ · Tập Sự`;
-        badge.className = "font-display text-xs font-extrabold text-[#2f6e30]";
-        desc.innerText = "Bot đánh giải trí nhẹ nhàng, đôi khi rút liều và ít khi dùng Nope chặn hiểm.";
-    } else if (botIQLevel <= 250) {
-        badge.innerText = `⚡ ${botIQLevel} IQ · Cao Thủ`;
-        badge.className = "font-display text-xs font-extrabold text-[#9a5508]";
-        desc.innerText = "Bot biết tính xác suất bom, chủ động cướp bài, soi đỉnh trước khi né và gài bẫy hợp lý.";
-    } else if (botIQLevel <= 350) {
-        badge.innerText = `👑 ${botIQLevel} IQ · Đại Kiện Tướng`;
-        badge.className = "font-display text-xs font-extrabold text-[#c23b22]";
-        desc.innerText = "Bot lập kế hoạch nhiều bước (Soi → Khóa/Cướp → Đẩy Bom), đếm Defuse công khai và chọn hướng Đảo Chiều tối ưu.";
-    } else {
-        badge.innerText = `🔥 ${botIQLevel} IQ · Thần Bài`;
-        badge.className = "font-display text-xs font-extrabold text-[#e8462a]";
-        desc.innerText = "AI tính kỳ vọng EV chuẩn xác, hoàn toàn công bằng không soi trộm, gài bẫy #2 và bắn Nope chí mạng!";
-    }
 }
 
 function randomizeBotPersonasForNewMatch(players) {
